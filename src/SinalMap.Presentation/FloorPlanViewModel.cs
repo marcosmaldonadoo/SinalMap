@@ -23,6 +23,11 @@ public sealed class FloorPlanViewModel : ObservableObject
     private IReadOnlyList<PlanPointFeedback> pointFeedback = [];
     private SignalHistoryViewModel observedSignal;
     private bool showPointResults = true;
+    private string pointSearch = "";
+    private int pointFilterIndex;
+    private bool sortPointsByName;
+    private IReadOnlyList<PlanPointFeedback>? filteredSource;
+    private IReadOnlyList<PlanPointFeedback> visiblePointFeedback = [];
     private string error = "";
     private string status = "Importe uma foto ou imagem da planta para começar.";
 
@@ -38,10 +43,14 @@ public sealed class FloorPlanViewModel : ObservableObject
         SaveCommand = new(() => SaveAsync(), ShowError, () => CanEdit && HasProject);
         SaveAsCommand = new(() => SaveAsync(choosePath: true), ShowError, () => CanEdit && HasProject);
         MarkRouterCommand = new(() => { SetMode(FloorPlanPlacementMode.Router); return Task.CompletedTask; }, ShowError, () => CanEdit && HasProject);
-        AddPointCommand = new(() => { movingPoint = false; SetMode(FloorPlanPlacementMode.Point); return Task.CompletedTask; }, ShowError, () => CanEdit && HasProject && Points.Count < FloorPlanValidation.MaximumPoints);
+        AddPointCommand = new(() => { PointSearch = ""; PointFilterIndex = 0; movingPoint = false; SetMode(FloorPlanPlacementMode.Point); return Task.CompletedTask; }, ShowError, () => CanEdit && HasProject && Points.Count < FloorPlanValidation.MaximumPoints);
         MovePointCommand = new(() => { movingPoint = true; SetMode(FloorPlanPlacementMode.Point); return Task.CompletedTask; }, ShowError, () => CanMovePoint);
+        CancelPlacementCommand = new(() => { CancelPlacement(); return Task.CompletedTask; }, ShowError, () => CanEdit && IsPlacing);
         MeasureCommand = new(MeasureAsync, ShowError, () => CanMeasure);
         RetrySessionSaveCommand = new(RetrySessionSaveAsync, ShowError, () => !busy && Probe.RetrySaveCommand.CanExecute(null));
+        NextUnmeasuredCommand = new(() => { SelectNextUnmeasured(); return Task.CompletedTask; }, ShowError,
+            () => CanEdit && PointFeedback.Any(p => !p.HasMeasurement));
+        ClearPointFiltersCommand = new(() => { PointSearch = ""; PointFilterIndex = 0; return Task.CompletedTask; }, ShowError);
         Probe.PropertyChanged += OnProbeChanged;
         Probe.SessionSaved += OnSessionSaved;
         observedSignal = Probe.Signal;
@@ -56,8 +65,11 @@ public sealed class FloorPlanViewModel : ObservableObject
     public AsyncCommand MarkRouterCommand { get; }
     public AsyncCommand AddPointCommand { get; }
     public AsyncCommand MovePointCommand { get; }
+    public AsyncCommand CancelPlacementCommand { get; }
     public AsyncCommand MeasureCommand { get; }
     public AsyncCommand RetrySessionSaveCommand { get; }
+    public AsyncCommand NextUnmeasuredCommand { get; }
+    public AsyncCommand ClearPointFiltersCommand { get; }
     public bool HasProject => project is not null;
     public bool IsDirty => dirty;
     public bool RequiresCloseReview => dirty || busy || placement is not null;
@@ -91,6 +103,49 @@ public sealed class FloorPlanViewModel : ObservableObject
     }
     public Guid? SelectedPointId { get => SelectedPoint?.Id; set { if (value is { } id) SelectPoint(id); } }
     public PlanPointFeedback? SelectedPointFeedback => PointFeedback.FirstOrDefault(p => p.PointId == SelectedPointId);
+    public string SelectedPointTitle => SelectedPointFeedback is { } point ? $"{point.Number:00} · {point.Name}" : "Escolha um ponto";
+    public string SelectedPointResult => SelectedPointFeedback is not { } point ? "Nenhum ponto selecionado" :
+        !point.HasMeasurement || point.Band == SignalVisualBand.Unavailable ? point.ValueLabel :
+        $"{(point.IsPartial ? "Média parcial" : "Média salva")} · {point.ValueLabel}";
+    public string PointSearch
+    {
+        get => pointSearch;
+        set { if (Set(ref pointSearch, value ?? "")) RefreshPointList(); }
+    }
+    public int PointFilterIndex
+    {
+        get => pointFilterIndex;
+        set { if (value is >= 0 and <= 3 && Set(ref pointFilterIndex, value)) RefreshPointList(); }
+    }
+    public bool SortPointsByName
+    {
+        get => sortPointsByName;
+        set { if (Set(ref sortPointsByName, value)) RefreshPointList(); }
+    }
+    public IReadOnlyList<PlanPointFeedback> VisiblePointFeedback
+    {
+        get
+        {
+            var source = PointFeedback;
+            if (!ReferenceEquals(filteredSource, source))
+            {
+                filteredSource = source;
+                var query = source.Where(p => p.Name.Contains(PointSearch.Trim(), StringComparison.CurrentCultureIgnoreCase))
+                    .Where(p => PointFilterIndex switch
+                    {
+                        1 => !p.HasMeasurement,
+                        2 => p.HasMeasurement,
+                        3 => p.HasMeasurement && (p.Band == SignalVisualBand.Unavailable || p.IsPartial),
+                        _ => true
+                    });
+                visiblePointFeedback = (SortPointsByName ? query.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase) : query).ToArray();
+            }
+            return visiblePointFeedback;
+        }
+    }
+    public string PointListSummary => $"{VisiblePointFeedback.Count} de {Points.Count} pontos";
+    public bool HasNoVisiblePoints => VisiblePointFeedback.Count == 0;
+    public string EmptyPointListHint => Points.Count == 0 ? "Crie o primeiro ponto na planta." : "Nenhum ponto corresponde à busca e ao filtro.";
     public bool ShowPointResults { get => showPointResults; set => Set(ref showPointResults, value); }
     public Guid? CollectionPointId => Probe.Signal.IsCollecting && Probe.Operation is ProbeOperation.Collecting or ProbeOperation.Cancelling ? placement?.PointId : null;
     public int? LiveRssiDbm => CollectionPointId is not null ? Probe.Signal.CurrentRssiDbm : null;
@@ -111,6 +166,7 @@ public sealed class FloorPlanViewModel : ObservableObject
         }
     }
     public FloorPlanPlacementMode PlacementMode => placementMode;
+    public bool IsPlacing => PlacementMode != FloorPlanPlacementMode.Select;
     public string RouterStatus => Router is null ? "Ainda não marcado" : "Posição marcada por você";
     public string PlacementHint => PlacementMode switch
     {
@@ -195,7 +251,27 @@ public sealed class FloorPlanViewModel : ObservableObject
         Status = Router is null ? "Marque o roteador para continuar." : SelectedPoint is null ? "Agora marque um ponto de medição." : "Posições prontas. Confira o nome do ponto antes de medir.";
     }
 
-    public void SelectPoint(Guid id) => SelectedPoint = Points.FirstOrDefault(p => p.Id == id);
+    public void SelectPoint(Guid id)
+    {
+        if (!CanEdit || !Points.Any(p => p.Id == id)) return;
+        if (!VisiblePointFeedback.Any(p => p.PointId == id)) { PointSearch = ""; PointFilterIndex = 0; }
+        SelectedPoint = Points.First(p => p.Id == id);
+    }
+
+    private void SelectNextUnmeasured()
+    {
+        var current = PointFeedback.ToList().FindIndex(p => p.PointId == SelectedPointId);
+        var next = PointFeedback.Skip(current + 1).Concat(PointFeedback.Take(current + 1)).FirstOrDefault(p => !p.HasMeasurement);
+        if (next is not null) SelectPoint(next.PointId);
+    }
+
+    private void RefreshPointList()
+    {
+        filteredSource = null;
+        Notify(nameof(VisiblePointFeedback)); Notify(nameof(PointListSummary));
+        Notify(nameof(HasNoVisiblePoints)); Notify(nameof(EmptyPointListHint));
+        Notify(nameof(SelectedPointId));
+    }
     public void CancelPlacement() { if (CanEdit) SetMode(FloorPlanPlacementMode.Select); }
 
     public async Task ImportAsync()
@@ -360,6 +436,7 @@ public sealed class FloorPlanViewModel : ObservableObject
     private void ReplaceProject(FloorPlanProject? value, bool changed)
     {
         project = value; selectedPoint = value?.Points.FirstOrDefault(); dirty = changed;
+        PointSearch = ""; PointFilterIndex = 0;
         placement = null; movingPoint = false;
         SetMode(FloorPlanPlacementMode.Select);
         Notify(nameof(ImageBytes)); Notify(nameof(ProjectName));
@@ -370,6 +447,7 @@ public sealed class FloorPlanViewModel : ObservableObject
     {
         placementMode = value;
         Notify(nameof(PlacementMode)); Notify(nameof(PlacementHint));
+        Notify(nameof(IsPlacing)); CancelPlacementCommand?.NotifyCanExecuteChanged();
     }
 
     private void MarkDirty() { dirty = true; Notify(nameof(IsDirty)); Notify(nameof(SaveState)); }
@@ -399,9 +477,10 @@ public sealed class FloorPlanViewModel : ObservableObject
             nameof(SaveState), nameof(ProjectFileLabel), nameof(ImageDescription), nameof(Router), nameof(RouterStatus), nameof(Points), nameof(PointFeedback),
             nameof(SelectedPoint), nameof(SelectedPointId), nameof(SelectedPointName), nameof(HasSelectedPoint), nameof(SelectedMeasurements),
             nameof(SelectedMeasurementSummary), nameof(HasSelectedMeasurements), nameof(MeasurementHint), nameof(LatestRssi), nameof(LatestRssiHint),
-            nameof(SelectedPointFeedback), nameof(VisualSummary), nameof(CollectionPointId), nameof(LiveRssiDbm), nameof(LegendCaption) }) Notify(property);
+            nameof(SelectedPointFeedback), nameof(SelectedPointTitle), nameof(SelectedPointResult), nameof(VisiblePointFeedback), nameof(PointListSummary),
+            nameof(HasNoVisiblePoints), nameof(EmptyPointListHint), nameof(VisualSummary), nameof(CollectionPointId), nameof(LiveRssiDbm), nameof(LegendCaption) }) Notify(property);
         foreach (var command in new[] { ImportCommand, OpenCommand, SaveCommand, SaveAsCommand, MarkRouterCommand,
-            AddPointCommand, MovePointCommand, MeasureCommand, RetrySessionSaveCommand }) command?.NotifyCanExecuteChanged();
+            AddPointCommand, MovePointCommand, CancelPlacementCommand, MeasureCommand, RetrySessionSaveCommand, NextUnmeasuredCommand }) command?.NotifyCanExecuteChanged();
     }
 
     private sealed record PlanPlacement(Guid ProjectId, Guid PointId, string PointName, PlanPosition PointPosition, PlanPosition RouterPosition);

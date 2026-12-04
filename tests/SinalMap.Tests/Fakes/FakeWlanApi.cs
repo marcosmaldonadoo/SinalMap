@@ -6,6 +6,31 @@ namespace SinalMap.Tests.Fakes;
 
 internal sealed class FakeWlanApi : IWlanApi
 {
+    public byte[][] BssInformationElements { get; set; } = [];
+    public Action? BeforeAllBss { get; set; }
+    public int AllBssCalls;
+    public uint GetAllBssList(SafeWlanHandle handle, Guid id, out nint pointer)
+    {
+        Interlocked.Increment(ref AllBssCalls); BeforeAllBss?.Invoke();
+        var entrySize = Marshal.SizeOf<WlanBssEntry>();
+        var fixedSize = 8 + entrySize * BssEntries.Length;
+        var actualSize = fixedSize + BssInformationElements.Sum(ie => ie.Length);
+        pointer = Marshal.AllocHGlobal(actualSize); Interlocked.Increment(ref AllocationCount);
+        Marshal.WriteInt32(pointer, unchecked((int)(BssDeclaredSize ?? (uint)actualSize)));
+        Marshal.WriteInt32(pointer, 4, unchecked((int)(BssDeclaredCount ?? (uint)BssEntries.Length)));
+        var ieStart = fixedSize;
+        for (var index = 0; index < BssEntries.Length; index++)
+        {
+            var entry = BssEntries[index]; var offset = 8 + index * entrySize;
+            if (index < BssInformationElements.Length && BssInformationElements[index].Length > 0)
+            {
+                var ies = BssInformationElements[index]; entry.IeOffset = (uint)(ieStart - offset); entry.IeSize = (uint)ies.Length;
+                Marshal.Copy(ies, 0, pointer + ieStart, ies.Length); ieStart += ies.Length;
+            }
+            Marshal.StructureToPtr(entry, pointer + offset, false);
+        }
+        return BssCode;
+    }
     public uint OpenCode { get; set; }
     public uint Version { get; set; } = 2;
     public nint RawHandle { get; set; } = 123;

@@ -5,10 +5,26 @@
         xmlns:services="clr-namespace:SinalMap.Desktop.Wpf.Services"
         Title="SinalMap — planta da loja" Width="1280" Height="860" MinWidth="1000" MinHeight="700"
         Background="{StaticResource Canvas}" Foreground="{StaticResource Ink}" FontFamily="{StaticResource InterfaceFont}" FontSize="{StaticResource TextBody}"
-        WindowStartupLocation="CenterOwner" UseLayoutRounding="True" Closing="OnClosing">
+        WindowStartupLocation="CenterOwner" UseLayoutRounding="True" Closing="OnClosing" DataContextChanged="OnDataContextChanged" PreviewKeyDown="OnWindowKeyDown">
     <Window.Resources>
         <services:FloorPlanImageConverter x:Key="PlanImage" />
         <services:SignalVisualBrushConverter x:Key="SignalBrush" />
+        <Style x:Key="PointRow" TargetType="ListBoxItem">
+            <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+            <Setter Property="MinHeight" Value="56" /><Setter Property="Padding" Value="10,8" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+                <Border x:Name="Row" Background="{StaticResource Surface}" BorderBrush="Transparent" BorderThickness="3,0,0,0" Padding="{TemplateBinding Padding}" Margin="0,0,0,2">
+                    <ContentPresenter />
+                </Border>
+                <ControlTemplate.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="{StaticResource ControlSurface}" /></Trigger>
+                    <Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="Background" Value="{StaticResource AccentTint}" /><Setter TargetName="Row" Property="BorderBrush" Value="{StaticResource Accent}" /></Trigger>
+                    <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Row" Property="BorderBrush" Value="{StaticResource ControlFocus}" /></Trigger>
+                    <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.6" /></Trigger>
+                </ControlTemplate.Triggers>
+            </ControlTemplate></Setter.Value></Setter>
+        </Style>
     </Window.Resources>
     <Window.InputBindings><KeyBinding Key="S" Modifiers="Control" Command="{Binding SaveCommand}" /></Window.InputBindings>
     <Grid Margin="24,20,24,16">
@@ -16,8 +32,8 @@
         <Grid Margin="0,0,0,16">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
             <StackPanel><TextBlock Text="PLANTA DA LOJA" Style="{StaticResource Eyebrow}" />
-                <TextBlock Text="Cada medição no seu lugar" FontSize="{StaticResource TextHeading}" FontWeight="SemiBold" Margin="0,4,0,4" />
-                <TextBlock Text="Importe a foto, marque o roteador e vá até o ponto escolhido com o notebook." Style="{StaticResource Caption}" />
+                <TextBlock Text="Explore a planta. Meça em cada ponto." FontSize="{StaticResource TextHeading}" FontWeight="SemiBold" Margin="0,4,0,4" />
+                <TextBlock Text="Selecione o local na imagem ou encontre-o na lista." Style="{StaticResource Caption}" />
             </StackPanel>
             <WrapPanel Grid.Column="1" VerticalAlignment="Center" Margin="16,0,0,0">
                 <Button Content="Importar foto…" Command="{Binding ImportCommand}" Margin="0,0,8,0" />
@@ -31,8 +47,8 @@
             </StackPanel>
         </Border>
         <Grid Grid.Row="2">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="24" /><ColumnDefinition Width="304" /></Grid.ColumnDefinitions>
-            <Grid><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="20" /><ColumnDefinition Width="320" /></Grid.ColumnDefinitions>
+            <Grid><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                 <Border Background="{StaticResource Surface}" CornerRadius="{StaticResource ControlRadius}" Padding="12,4" Margin="0,0,0,8"
                         Visibility="{Binding HasProject, Converter={StaticResource BoolVisibility}}">
                     <DockPanel>
@@ -41,13 +57,23 @@
                             <TextBlock Text="{Binding VisualSummary}" Style="{StaticResource Caption}" FontSize="{StaticResource TextMetadata}" Margin="0,4,0,0" /></StackPanel>
                     </DockPanel>
                 </Border>
-                <Grid Grid.Row="1">
+                <DockPanel Grid.Row="1" Margin="0,0,0,8" Visibility="{Binding HasProject, Converter={StaticResource BoolVisibility}}">
+                    <Button Content="Localizar ponto" Click="OnFocusPoint" IsEnabled="{Binding HasSelectedPoint}" DockPanel.Dock="Right" Padding="10,6" FontSize="{StaticResource TextSmall}" ToolTip="Ampliar e enquadrar o ponto selecionado" />
+                    <WrapPanel>
+                        <Button Content="−" Click="OnZoomOut" Width="44" Padding="0" AutomationProperties.Name="Diminuir zoom" ToolTip="Diminuir zoom (−)" />
+                        <TextBlock x:Name="ZoomReadout" Text="100%" Width="52" TextAlignment="Center" VerticalAlignment="Center" FontFamily="{StaticResource MeasurementFont}" FontSize="{StaticResource TextSmall}" />
+                        <Button Content="+" Click="OnZoomIn" Width="44" Padding="0" AutomationProperties.Name="Aumentar zoom" ToolTip="Aumentar zoom (+)" />
+                        <Button Content="Ajustar" Click="OnFitImage" Padding="10,6" Margin="4,0,4,0" FontSize="{StaticResource TextSmall}" ToolTip="Mostrar a planta inteira (0)" />
+                        <CheckBox Content="Arrastar" IsChecked="{Binding IsPanMode, ElementName=PlanCanvas, Mode=TwoWay}" VerticalContentAlignment="Center" MinHeight="44" Margin="8,0,0,0" FontSize="{StaticResource TextSmall}" ToolTip="Arrastar a imagem ampliada sem mover os pontos" />
+                    </WrapPanel>
+                </DockPanel>
+                <Grid Grid.Row="2">
                     <controls:FloorPlanCanvas x:Name="PlanCanvas" Image="{Binding ImageBytes, Converter={StaticResource PlanImage}}"
                         Router="{Binding Router}" Points="{Binding Points}" SelectedPointId="{Binding SelectedPointId}"
                         PointFeedback="{Binding PointFeedback}" ShowPointResults="{Binding ShowPointResults}"
                         CollectionPointId="{Binding CollectionPointId}" LiveRssiDbm="{Binding LiveRssiDbm}"
                         PlacementMode="{Binding PlacementMode}" IsPlacementEnabled="{Binding CanEdit}"
-                        PositionChosen="OnPositionChosen" PointSelected="OnPointSelected" PreviewKeyDown="OnCanvasKeyDown"
+                        PositionChosen="OnPositionChosen" PointSelected="OnPointSelected" PreviewKeyDown="OnCanvasKeyDown" ViewChanged="OnViewChanged"
                         AutomationProperties.Name="Planta da loja com roteador e pontos de medição" />
                     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="380" Margin="32">
                         <StackPanel.Style><Style TargetType="StackPanel"><Style.Triggers>
@@ -59,9 +85,12 @@
                         <TextBlock Text="PNG ou JPEG · arquivo local · até 20 MB" Style="{StaticResource Caption}" FontSize="{StaticResource TextMetadata}" TextAlignment="Center" Margin="0,12,0,0" />
                     </StackPanel>
                 </Grid>
-                <Border Grid.Row="2" Background="{StaticResource Surface}" CornerRadius="{StaticResource ControlRadius}" Padding="12" Margin="0,8,0,0"
+                <Border Grid.Row="3" Background="{StaticResource Surface}" CornerRadius="{StaticResource ControlRadius}" Padding="12" Margin="0,8,0,0"
                         Visibility="{Binding HasProject, Converter={StaticResource BoolVisibility}}">
-                    <StackPanel><TextBlock Text="{Binding PlacementHint}" TextWrapping="Wrap" FontSize="{StaticResource TextSmall}" FontWeight="SemiBold" />
+                    <StackPanel><DockPanel>
+                        <Button Content="Cancelar" Command="{Binding CancelPlacementCommand}" DockPanel.Dock="Right" Margin="12,0,0,0" FontSize="{StaticResource TextSmall}" Visibility="{Binding IsPlacing, Converter={StaticResource BoolVisibility}}" ToolTip="Cancelar marcação (Esc)" />
+                        <TextBlock Text="{Binding PlacementHint}" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="{StaticResource TextSmall}" FontWeight="SemiBold" />
+                        </DockPanel>
                         <TextBlock Text="{Binding LegendCaption}" Style="{StaticResource Caption}" FontSize="{StaticResource TextMetadata}" Margin="0,8,0,8" />
                         <UniformGrid Columns="5">
                             <StackPanel Orientation="Horizontal"><Rectangle Width="10" Height="10" Fill="{StaticResource SignalStrong}" Margin="0,0,6,0" /><TextBlock Text="≥ −50" FontFamily="{StaticResource MeasurementFont}" FontSize="{StaticResource TextMetadata}" /></StackPanel>
@@ -74,14 +103,64 @@
                     </StackPanel>
                 </Border>
             </Grid>
-            <DockPanel Grid.Column="2">
-                <StackPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
-                    <Border Background="{StaticResource Surface}" CornerRadius="{StaticResource ControlRadius}" Padding="12" Margin="0,0,0,12"
-                            BorderBrush="{Binding SelectedPointFeedback.Band, Converter={StaticResource SignalBrush}}" BorderThickness="0,3,0,0"
-                            Visibility="{Binding HasSelectedMeasurements, Converter={StaticResource BoolVisibility}}">
-                        <StackPanel><TextBlock Text="ÚLTIMA COLETA NESTE PONTO" Style="{StaticResource Eyebrow}" />
-                            <TextBlock Text="{Binding LatestRssi}" FontFamily="{StaticResource MeasurementFont}" FontSize="{StaticResource TextSummary}" FontWeight="SemiBold" Margin="0,4,0,4" />
-                            <TextBlock Text="{Binding LatestRssiHint}" Style="{StaticResource Caption}" FontSize="{StaticResource TextMetadata}" />
+            <Grid Grid.Column="2">
+                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,8"><Button Content="+ Novo ponto" Command="{Binding AddPointCommand}" DockPanel.Dock="Right" FontSize="{StaticResource TextSmall}" />
+                        <StackPanel VerticalAlignment="Center"><TextBlock Text="PONTOS DE MEDIÇÃO" Style="{StaticResource Eyebrow}" /><TextBlock Text="{Binding PointListSummary}" Style="{StaticResource Caption}" Margin="0,4,0,0" /></StackPanel>
+                    </DockPanel>
+                    <DockPanel Margin="0,0,0,8" IsEnabled="{Binding HasProject}">
+                        <Button Content="Próximo não medido →" Command="{Binding NextUnmeasuredCommand}" DockPanel.Dock="Right" FontSize="{StaticResource TextSmall}" Padding="8,6" Margin="8,0,0,0" />
+                        <Grid>
+                            <TextBox x:Name="PointSearchInput" Text="{Binding PointSearch, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Buscar ponto pelo nome" ToolTip="Buscar pelo nome do ponto" MaxLength="120" />
+                            <TextBlock Text="Buscar ponto…" Foreground="{StaticResource Metadata}" Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" FontSize="{StaticResource TextSmall}">
+                                <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding PointSearch}" Value=""><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                    </DockPanel>
+                    <DockPanel Margin="0,0,0,8" IsEnabled="{Binding HasProject}">
+                        <CheckBox Content="A–Z" IsChecked="{Binding SortPointsByName}" DockPanel.Dock="Right" VerticalContentAlignment="Center" Margin="12,0,0,0" ToolTip="Ordenar a lista por nome, preservando os números da planta" />
+                        <ComboBox SelectedIndex="{Binding PointFilterIndex}" AutomationProperties.Name="Filtrar pontos por situação">
+                            <ComboBoxItem Content="Todos os pontos" /><ComboBoxItem Content="Não medidos" /><ComboBoxItem Content="Com coleta" /><ComboBoxItem Content="Revisar resultado" />
+                        </ComboBox>
+                    </DockPanel>
+                </StackPanel>
+                <Grid Grid.Row="1">
+                    <ListBox x:Name="PointList" ItemsSource="{Binding VisiblePointFeedback}" SelectedValuePath="PointId" SelectedValue="{Binding SelectedPointId}"
+                             SelectionChanged="OnPointListSelectionChanged" IsEnabled="{Binding CanEdit}" MinHeight="56" BorderThickness="0" Background="{StaticResource Surface}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" ItemContainerStyle="{StaticResource PointRow}" AutomationProperties.Name="Pontos de medição">
+                        <ListBox.ItemTemplate><DataTemplate><Grid ToolTip="{Binding Detail}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="36" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <Border Width="28" Height="28" CornerRadius="14" Background="{StaticResource ControlSurface}" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Number, StringFormat={}{0:00}}" FontFamily="{StaticResource MeasurementFont}" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="{Binding Name}" FontSize="{StaticResource TextSmall}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                <StackPanel Orientation="Horizontal" Margin="0,4,0,0"><Ellipse Width="8" Height="8" Fill="{Binding Band, Converter={StaticResource SignalBrush}}" Margin="0,0,6,0" />
+                                    <TextBlock Text="{Binding ValueLabel}" FontFamily="{StaticResource MeasurementFont}" FontSize="{StaticResource TextMetadata}" Foreground="{StaticResource Muted}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Grid></DataTemplate></ListBox.ItemTemplate>
+                    </ListBox>
+                    <StackPanel VerticalAlignment="Center" Margin="16" Visibility="{Binding HasNoVisiblePoints, Converter={StaticResource BoolVisibility}}">
+                        <TextBlock Text="{Binding EmptyPointListHint}" Style="{StaticResource Caption}" TextAlignment="Center" />
+                        <Button Content="Limpar busca e filtro" Command="{Binding ClearPointFiltersCommand}" Style="{StaticResource QuietButton}" Margin="0,8,0,0" Visibility="{Binding HasProject, Converter={StaticResource BoolVisibility}}" />
+                    </StackPanel>
+                </Grid>
+                <DockPanel Grid.Row="2" Margin="0,12,0,0">
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                        <Button Content="Medir neste ponto · 60 s" Command="{Binding MeasureCommand}" Style="{StaticResource PrimaryButton}" ToolTip="{Binding MeasurementHint}" />
+                        <Button Content="Parar e salvar parcial" Command="{Binding Probe.CancelCommand}" Margin="0,8,0,0">
+                            <Button.Style><Style TargetType="Button" BasedOn="{StaticResource QuietButton}"><Style.Triggers><Trigger Property="IsEnabled" Value="False"><Setter Property="Visibility" Value="Collapsed" /></Trigger></Style.Triggers></Style></Button.Style>
+                        </Button>
+                        <TextBlock Text="Vá ao ponto antes de medir. Varreduras Wi-Fi podem afetar o RTT." Style="{StaticResource Caption}" FontSize="{StaticResource TextMetadata}" Margin="0,8,0,0" />
+                    </StackPanel>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="180">
+                    <StackPanel>
+                    <Border Background="{StaticResource AccentTint}" CornerRadius="{StaticResource ControlRadius}" Padding="12" Margin="0,0,0,8">
+                        <StackPanel><TextBlock Text="PONTO SELECIONADO" Style="{StaticResource Eyebrow}" />
+                            <TextBlock Text="{Binding SelectedPointTitle}" FontSize="{StaticResource TextSection}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,4,0,0" ToolTip="{Binding SelectedPointTitle}" />
+                            <TextBlock Text="{Binding SelectedPointResult}" FontFamily="{StaticResource MeasurementFont}" Margin="0,4,0,0" />
                         </StackPanel>
                     </Border>
                     <Border Background="{StaticResource WarningSurface}" BorderBrush="{StaticResource WarningBorder}" BorderThickness="1" CornerRadius="{StaticResource ControlRadius}" Padding="12" Margin="0,0,0,8" Visibility="{Binding Probe.HasPendingSave, Converter={StaticResource BoolVisibility}}">
@@ -99,35 +178,16 @@
                         <TextBlock Text="{Binding Probe.Status}" Style="{StaticResource Caption}" />
                     </StackPanel>
                     <TextBlock Text="{Binding Probe.Error}" Style="{StaticResource Caption}" Foreground="{StaticResource ErrorInk}" Margin="0,0,0,8" Visibility="{Binding Probe.HasError, Converter={StaticResource BoolVisibility}}" />
-                    <TextBlock Text="{Binding MeasurementHint}" Style="{StaticResource Caption}" Margin="0,0,0,12" />
-                    <Button Content="Medir neste ponto · 60 s" Command="{Binding MeasureCommand}" Style="{StaticResource PrimaryButton}" />
-                    <Button Content="Parar e salvar parcial" Command="{Binding Probe.CancelCommand}" Margin="0,8,0,0">
-                        <Button.Style><Style TargetType="Button" BasedOn="{StaticResource QuietButton}"><Style.Triggers><Trigger Property="IsEnabled" Value="False"><Setter Property="Visibility" Value="Collapsed" /></Trigger></Style.Triggers></Style></Button.Style>
-                    </Button>
-                    <TextBlock Text="O projeto é salvo antes e depois da coleta. A varredura Wi-Fi pode influenciar o RTT." Style="{StaticResource Caption}" FontSize="{StaticResource TextMetadata}" Margin="0,8,0,0" />
-                </StackPanel>
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel Margin="0,0,8,0">
-                        <DockPanel Margin="0,0,0,12"><Button Content="+ Novo ponto" Command="{Binding AddPointCommand}" DockPanel.Dock="Right" FontSize="{StaticResource TextSmall}" />
-                            <TextBlock Text="PONTOS DE MEDIÇÃO" Style="{StaticResource Eyebrow}" VerticalAlignment="Center" /></DockPanel>
-                        <ListBox ItemsSource="{Binding PointFeedback}" SelectedValuePath="PointId" SelectedValue="{Binding SelectedPointId}"
-                                 IsEnabled="{Binding CanEdit}" MinHeight="60" MaxHeight="164" BorderBrush="{StaticResource Line}" Background="{StaticResource Surface}" AutomationProperties.Name="Pontos de medição">
-                            <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem"><Setter Property="AutomationProperties.Name" Value="{Binding Name}" /><Setter Property="MinHeight" Value="44" /><Setter Property="Padding" Value="8,4" /><Setter Property="HorizontalContentAlignment" Value="Stretch" /></Style></ListBox.ItemContainerStyle>
-                            <ListBox.ItemTemplate><DataTemplate><Grid ToolTip="{Binding Detail}">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="16" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                <Ellipse Width="8" Height="8" Fill="{Binding Band, Converter={StaticResource SignalBrush}}" VerticalAlignment="Center" HorizontalAlignment="Left" />
-                                <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="{StaticResource TextSmall}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                <TextBlock Grid.Column="2" Text="{Binding ValueLabel}" FontFamily="{StaticResource MeasurementFont}" FontSize="{StaticResource TextMetadata}" VerticalAlignment="Center" MaxWidth="130" TextTrimming="CharacterEllipsis" />
-                            </Grid></DataTemplate></ListBox.ItemTemplate>
-                        </ListBox>
-                        <StackPanel Visibility="{Binding HasSelectedPoint, Converter={StaticResource BoolVisibility}}" Margin="0,12,0,0">
+                        <Expander x:Name="PointDetails" Header="Detalhes e edição" IsEnabled="{Binding HasProject}">
+                        <StackPanel>
+                            <StackPanel Visibility="{Binding HasSelectedPoint, Converter={StaticResource BoolVisibility}}">
                             <Label Content="Nome do p_onto" Target="{Binding ElementName=PointNameInput}" Style="{StaticResource FormLabel}" />
                             <TextBox x:Name="PointNameInput" Text="{Binding SelectedPointName, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanEdit}" MaxLength="120" />
                             <Button Content="Ajustar posição do ponto" Command="{Binding MovePointCommand}" Style="{StaticResource QuietButton}" HorizontalAlignment="Left" />
                             <TextBlock Text="{Binding SelectedMeasurementSummary}" Style="{StaticResource Caption}" FontSize="{StaticResource TextMetadata}" />
-                        </StackPanel>
-                        <Expander Header="Planta e roteador" Margin="0,16,0,0">
-                            <StackPanel>
+                            <TextBlock Text="{Binding LatestRssiHint}" Style="{StaticResource Caption}" Margin="0,8,0,0" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding MeasurementHint}" Style="{StaticResource Caption}" Margin="0,8,0,8" />
                                 <Label Content="Nome do _projeto" Target="{Binding ElementName=ProjectNameInput}" Style="{StaticResource FormLabel}" Margin="0,8,0,0" />
                                 <TextBox x:Name="ProjectNameInput" Text="{Binding ProjectName, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanEditProject}" MaxLength="120" />
                                 <TextBlock Text="{Binding ImageDescription}" Style="{StaticResource Caption}" FontSize="{StaticResource TextMetadata}" Margin="0,8,0,0" />
@@ -139,8 +199,9 @@
                             </StackPanel>
                         </Expander>
                     </StackPanel>
-                </ScrollViewer>
-            </DockPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Grid>
         </Grid>
         <Grid Grid.Row="3" Margin="0,12,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
             <TextBlock Text="Marcação manual · imagem sem escala · o roteador desenhado não identifica o BSSID" Style="{StaticResource Caption}" FontSize="{StaticResource TextMetadata}" />

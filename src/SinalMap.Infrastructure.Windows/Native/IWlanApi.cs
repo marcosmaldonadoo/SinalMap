@@ -12,4 +12,5 @@ internal interface IWlanApi
     uint RegisterNotification(SafeWlanHandle handle, uint source, WlanNotificationCallback? callback);
     uint GetBssList(SafeWlanHandle handle, Guid id, ref Dot11Ssid ssid,
         Dot11BssType bssType, bool securityEnabled, out nint pointer);
+    uint GetAllBssList(SafeWlanHandle handle, Guid id, out nint pointer);
 }

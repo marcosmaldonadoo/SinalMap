@@ -136,6 +136,37 @@ internal sealed class WlanClient : IDisposable
         return match;
     }
 
+    internal IReadOnlyList<(WlanBssEntry Entry, byte[] Ies)> ReadAllBss(Guid id)
+    {
+        var code = api.GetAllBssList(handle, id, out var pointer);
+        using var memory = new SafeWlanMemory(pointer, api.FreeMemory);
+        Check(code, memory, "WlanGetNetworkBssList:all");
+        var total = unchecked((uint)Marshal.ReadInt32(pointer));
+        var count = unchecked((uint)Marshal.ReadInt32(pointer, 4));
+        var size = Marshal.SizeOf<WlanBssEntry>();
+        if (total < 8 || total > 16 * 1024 * 1024 || count > 4096 || count > (total - 8) / size)
+            throw NativeWifiException.InvalidData("WlanGetNetworkBssList:all", "Lista BSS truncada ou acima do limite.");
+        var result = new List<(WlanBssEntry, byte[])>();
+        var fixedEnd = 8L + count * size;
+        for (var index = 0; index < count; index++)
+        {
+            var offset = 8 + index * size;
+            var entry = Marshal.PtrToStructure<WlanBssEntry>(pointer + offset);
+            _ = entry.Ssid.ToBytes();
+            byte[] ies = [];
+            if (entry.IeSize != 0)
+            {
+                var start = (long)offset + entry.IeOffset;
+                if (entry.IeSize > 2324 || start < fixedEnd || start > total || entry.IeSize > total - start)
+                    throw NativeWifiException.InvalidData("WlanGetNetworkBssList:all", "Elementos de informação fora dos limites do buffer BSS.");
+                ies = new byte[entry.IeSize];
+                Marshal.Copy(pointer + checked((int)start), ies, 0, ies.Length);
+            }
+            result.Add((entry, ies));
+        }
+        return result;
+    }
+
     private static void Check(uint code, SafeWlanMemory memory, string operation)
     {
         if (code != 0)

@@ -4,7 +4,7 @@
 
 Em 2026-10-22, o responsável aprovou a integração da planta da loja e do feedback visual das medições reais, com distribuição na versão 1.2.0. O fluxo permite importar a foto da planta, indicar onde fica o roteador, escolher pontos e vincular as novas coletas a esses locais. Essa aprovação mantém os limites físicos de validação descritos neste guia; casos ainda não exercitados não passam a ser considerados aprovados.
 
-Na versão gráfica 1.2.0, abra `SinalMap-v1.2.0-win-x64.exe`, disponível na [release oficial](https://github.com/marcosmaldonadoo/SinalMap/releases/tag/v1.2.0). O executável inclui o .NET necessário e dispensa a extração de um ZIP. Consulte o [guia de execução](como-executar.md) para pré-requisitos e verificação do download.
+Na versão gráfica 1.2.1, abra `SinalMap-v1.2.1-win-x64.exe`, disponível na [release oficial](https://github.com/marcosmaldonadoo/SinalMap/releases/tag/v1.2.1). O executável inclui o .NET necessário e dispensa a extração de um ZIP. Consulte o [guia de execução](como-executar.md) para pré-requisitos e verificação do download.
 
 ## Usar a planta
 
@@ -87,3 +87,22 @@ A distribuição gráfica usa o perfil `Portable-win-x64`, autocontido e em arqu
 O executável único foi inspecionado sozinho em uma pasta com espaço e acento no nome, sem DLLs externas ao lado. O monitor abriu, um projeto fictício existente foi carregado e a seleção por etiqueta atualizou o resultado. A biblioteca nativa WPF foi carregada do cache do próprio pacote. O console publicado executou `--help`. O ambiente já tinha .NET instalado; não foi usado um Windows limpo sem runtime. Não houve nova coleta ICMP nesse percurso.
 
 As pendências físicas descritas neste guia permanecem vigentes. A autorização para integrar e distribuir a etapa não substitui uma coleta real vinculada à planta da loja nem comprova a localização física do notebook.
+
+## Navegação da planta na v1.2.1 — 2026-12-03
+
+Esta revisão integra a versão 1.2.1. Os registros abaixo distinguem as verificações locais anteriores à publicação; o download da v1.2.0 permanece preservado.
+
+- **Zoom:** use `+` e `−` na barra ou a roda do mouse sobre a planta. O enquadramento varia de 100% a 600%, em relação à imagem ajustada à janela. **Ajustar** volta à imagem inteira; **Localizar ponto** amplia e enquadra o selecionado.
+- **Deslocamento:** ative **Arrastar** e arraste a imagem ampliada, ou use o botão do meio do mouse. Isso muda somente o enquadramento; os pontos permanecem nas posições originais. **Ajustar** encerra o modo de arrasto.
+- **Busca e organização:** `Ctrl+F` leva à busca por nome. Combine a busca com **Todos os pontos**, **Não medidos**, **Com coleta** ou **Revisar resultado**. Este último inclui coletas parciais, sem RSSI válido ou com marcações alteradas. **A–Z** ordena apenas a lista, preservando os números e a ordem dos pontos no projeto. A imagem continua exibindo todos os pontos.
+- **Seleção:** número, nome e resultado aparecem no painel. Ao selecionar pela imagem, a lista revela o ponto; filtros que o escondiam são limpos. Se o ponto escolhido na lista estiver fora do enquadramento ampliado, ele volta à área visível. Uma busca sem resultados não apaga a seleção atual.
+- **Percurso:** **Próximo não medido** segue a ordem de criação, volta ao início quando necessário e ignora pontos que já têm coleta. Não inicia medições. Coleta sem RSSI não equivale a ponto não medido; use **Revisar resultado** para encontrá-la.
+- **Edição:** ao criar um ponto na imagem, o campo de nome é aberto e selecionado. **Detalhes e edição** reúne nome, posição, resultado anterior e dados do projeto. **Cancelar**, ou `Esc`, cancela uma marcação ainda não confirmada.
+
+Com a planta em foco, `+`/`−` controlam o zoom, `0` ajusta a imagem e `Ctrl` com setas desloca o enquadramento. Setas sem modificador continuam alternando pontos ou ajustando uma marcação; `Enter` confirma a posição pelo teclado. Busca, filtros, ordenação, seleção e enquadramento são temporários: não alteram o projeto, as médias ou os JSONs. Medir e cancelar permanecem acessíveis fora da área rolável de detalhes.
+
+A solução foi compilada em Release no Windows x64, SDK .NET 10.0.404 e runtime .NET 10.0.15, sem avisos ou erros. Foram aprovados **349 testes simulados**, incluindo zoom ancorado, limites do deslocamento, coordenadas após zoom, filtros, seleção oculta, percurso e cancelamento de marcação. Um verificador WPF local com imagem e portas de rede fictícias conferiu estados em 1280 × 800 e 1000 × 700, incluindo ausência de resultados, novo ponto e aquisição simulada, sem erros de binding. O executável de desenvolvimento fica em `artifacts/planta-ux` e as prévias em `artifacts/planta-ux-preview`, fora do Git.
+
+Na janela nativa foram conferidos abertura do projeto fictício, localização com zoom, arrasto da imagem, `Ctrl+F`, busca, seleção de ponto fora do enquadramento, filtro de não medidos e avanço ao próximo ponto. O projeto permaneceu sem alterações por salvar. O monitor principal ficou ativo; não foi iniciado teste ICMP nem nova coleta física vinculada à planta. Também foi gerado um executável único local em `artifacts/planta-ux-portatil/app/SinalMap.Desktop.Wpf.exe`, com o perfil portátil existente; ele abriu e carregou o projeto fictício. Esse arquivo é uma compilação de desenvolvimento, sem nova tag ou release.
+
+Na revisão seguinte da tela principal, o responsável solicitou remover as áreas assinaladas na captura: o bloco de interface (título, atualização e seletor), a descrição adicional do estado no cabeçalho, o texto abaixo do título da coleta, o horário abaixo do RSSI e o título/subtítulo acima do gráfico. O SSID, as métricas, o gráfico, os estados e os comandos de coleta permanecem visíveis. A seleção automática já existente da interface conectada e o atalho `F5` continuam no apresentador; o seletor manual foi retirado da janela. A solução Release e os 349 testes passaram; o verificador WPF conferiu as telas com dados sintéticos em 1280 × 800 e 1000 × 640, incluindo monitoramento, histórico, ausência de RSSI, aquisição e falha de gravação, sem erros de binding. O executável único desta revisão fica em `artifacts/tela-simplificada-portatil/app/SinalMap.Desktop.Wpf.exe`. Não houve nova coleta física ou publicação.
