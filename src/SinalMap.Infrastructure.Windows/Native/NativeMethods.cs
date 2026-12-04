@@ -42,11 +42,18 @@ internal static class NativeMethods
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     internal static extern uint WlanGetNetworkBssList(SafeWlanHandle handle, in Guid id, ref Dot11Ssid ssid,
         Dot11BssType bssType, [MarshalAs(UnmanagedType.Bool)] bool securityEnabled, nint reserved, out nint pointer);
+
+    [DllImport("wlanapi.dll", EntryPoint = "WlanGetNetworkBssList", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    internal static extern uint WlanGetAllNetworkBssList(SafeWlanHandle handle, in Guid id, nint ssid,
+        Dot11BssType bssType, [MarshalAs(UnmanagedType.Bool)] bool securityEnabled, nint reserved, out nint pointer);
 }
 
 [SupportedOSPlatform("windows")]
 internal sealed class WlanApi : IWlanApi
 {
+    public uint GetAllBssList(SafeWlanHandle handle, Guid id, out nint pointer) =>
+        NativeMethods.WlanGetAllNetworkBssList(handle, in id, 0, Dot11BssType.Any, false, 0, out pointer);
     public uint OpenHandle(out uint version, out nint handle) => NativeMethods.WlanOpenHandle(2, 0, out version, out handle);
     public uint CloseHandle(nint handle) => NativeMethods.WlanCloseHandle(handle, 0);
     public void FreeMemory(nint pointer) => NativeMethods.WlanFreeMemory(pointer);

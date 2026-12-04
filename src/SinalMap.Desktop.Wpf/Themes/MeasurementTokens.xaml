@@ -27,6 +27,8 @@
     <SolidColorBrush x:Key="SignalModerate" Color="#F2BE3C" />
     <SolidColorBrush x:Key="SignalWeak" Color="#E67D2C" />
     <SolidColorBrush x:Key="SignalVeryWeak" Color="#C8424A" />
+    <SolidColorBrush x:Key="SpectrumPurple" Color="#BA99F5" />
+    <SolidColorBrush x:Key="SpectrumPink" Color="#EF85A3" />
     <SolidColorBrush x:Key="ScopeSurface" Color="#112630" />
     <SolidColorBrush x:Key="ScopeGrid" Color="#2A414C" />
     <SolidColorBrush x:Key="ScopeText" Color="#B4C8D2" />

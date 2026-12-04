@@ -8,14 +8,6 @@
         UseLayoutRounding="True" SnapsToDevicePixels="True"
         WindowStartupLocation="CenterScreen" Loaded="OnLoaded" Closing="OnClosing">
     <Window.Resources>
-        <Style x:Key="InterfaceState" TargetType="TextBlock" BasedOn="{StaticResource Caption}">
-            <Setter Property="Text" Value="Estado desconhecido" />
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding State}" Value="Connected"><Setter Property="Text" Value="Conectado" /><Setter Property="Foreground" Value="{StaticResource Accent}" /></DataTrigger>
-                <DataTrigger Binding="{Binding State}" Value="Disconnected"><Setter Property="Text" Value="Desconectado" /></DataTrigger>
-                <DataTrigger Binding="{Binding State}" Value="Unavailable"><Setter Property="Text" Value="Indisponível" /></DataTrigger>
-            </Style.Triggers>
-        </Style>
         <Style x:Key="ResultTab" TargetType="TabItem" BasedOn="{StaticResource {x:Type TabItem}}">
             <Setter Property="Visibility" Value="{Binding DataContext.HasResult, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolVisibility}}" />
         </Style>
@@ -49,8 +41,6 @@
                         </Style.Triggers></Style></Ellipse.Style>
                     </Ellipse>
                     <TextBlock Text="{Binding OperationLabel}" FontSize="{StaticResource TextMetadata}" FontWeight="SemiBold" Foreground="{StaticResource Muted}" />
-                    <TextBlock Text="·" Margin="8,0" Style="{StaticResource Caption}" FontSize="{StaticResource TextMetadata}" />
-                    <TextBlock Text="{Binding ActivityDescription}" Style="{StaticResource Caption}" FontSize="{StaticResource TextMetadata}" />
                 </StackPanel>
             </Grid>
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
@@ -120,24 +110,7 @@
                     </StackPanel>
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel>
-                            <DockPanel Margin="0,0,0,16">
-                                <Button DockPanel.Dock="Right" Command="{Binding RefreshCommand}" Style="{StaticResource IconButton}" ToolTip="Atualizar interfaces (F5)" AutomationProperties.Name="Atualizar interfaces">
-                                    <Path Data="M14,5 A6,6 0 1 0 15,10 M10,5 L15,5 15,0" Stroke="{StaticResource Accent}" StrokeThickness="1.6" Width="17" Height="17" Stretch="Uniform" />
-                                </Button>
-                                <StackPanel VerticalAlignment="Center"><TextBlock Text="INTERFACE" Style="{StaticResource Eyebrow}" /><TextBlock Text="Conexão de medição" FontSize="{StaticResource TextSection}" FontWeight="SemiBold" Margin="0,4,0,0" /></StackPanel>
-                            </DockPanel>
-                            <Label Content="_Interface Wi-Fi" Target="{Binding ElementName=InterfaceInput}" Style="{StaticResource FormLabel}" />
-                            <ComboBox x:Name="InterfaceInput" ItemsSource="{Binding Interfaces}" SelectedItem="{Binding SelectedInterface}"
-                                      IsEnabled="{Binding CanReplaceSession}" AutomationProperties.Name="Interface Wi-Fi">
-                                <ComboBox.ItemContainerStyle><Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
-                                    <Setter Property="AutomationProperties.Name" Value="{Binding Description}" />
-                                </Style></ComboBox.ItemContainerStyle>
-                                <ComboBox.ItemTemplate><DataTemplate><StackPanel>
-                                    <TextBlock Text="{Binding Description}" TextWrapping="Wrap" MaxWidth="220" FontSize="{StaticResource TextSmall}" />
-                                    <TextBlock Style="{StaticResource InterfaceState}" FontSize="{StaticResource TextMetadata}" Margin="0,4,0,0" />
-                                </StackPanel></DataTemplate></ComboBox.ItemTemplate>
-                            </ComboBox>
-                            <StackPanel Margin="0,16,0,0">
+                            <StackPanel>
                                 <TextBlock Text="REDE CONECTADA · SSID" Style="{StaticResource Eyebrow}" />
                                 <TextBlock Text="{Binding ConnectedNetworkName}" ToolTip="{Binding ConnectedNetworkName}"
                                            FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,0"
@@ -145,8 +118,7 @@
                             </StackPanel>
                             <Border Height="1" Background="{StaticResource Line}" Margin="0,24" />
                             <TextBlock Text="GRAVAÇÃO" Style="{StaticResource Eyebrow}" />
-                            <TextBlock Text="Coleta de 60 segundos" FontSize="{StaticResource TextSection}" FontWeight="SemiBold" Margin="0,4,0,0" />
-                            <TextBlock Text="Sinal e latência salvos em JSON." Style="{StaticResource Caption}" Margin="0,8,0,16" />
+                            <TextBlock Text="Coleta de 60 segundos" FontSize="{StaticResource TextSection}" FontWeight="SemiBold" Margin="0,4,0,16" />
                             <Label Content="_Destino IPv4" Target="{Binding ElementName=TargetInput}" Style="{StaticResource FormLabel}" />
                             <TextBox x:Name="TargetInput" Text="{Binding TargetText, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanReplaceSession}"
                                      FontFamily="{StaticResource MeasurementFont}" Tag="Ex.: 192.168.1.1" AutomationProperties.Name="Destino IPv4" ToolTip="Gateway ou outro destino autorizado para o teste ICMP">
@@ -186,7 +158,12 @@
             <Border Grid.Column="2" Style="{StaticResource Card}" Padding="24,16">
                 <TabControl DataContext="{Binding Result}"
                             SelectedIndex="{Binding DataContext.SelectedTabIndex, RelativeSource={RelativeSource AncestorType=Window}, Mode=TwoWay}">
-                    <TabItem Header="Visão geral" DataContext="{Binding DataContext.Signal, RelativeSource={RelativeSource AncestorType=Window}}">
+                    <TabItem Header="Redes e canais" DataContext="{Binding DataContext.Nearby, RelativeSource={RelativeSource AncestorType=Window}}">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <controls:NearbyNetworksView MinHeight="580" Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" />
+                        </ScrollViewer>
+                    </TabItem>
+                    <TabItem Header="Sinal" DataContext="{Binding DataContext.Signal, RelativeSource={RelativeSource AncestorType=Window}}">
                         <ScrollViewer x:Name="SignalScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                                       Tag="{Binding HistoryRevision, Mode=OneWay, NotifyOnTargetUpdated=True}" TargetUpdated="OnSignalHistoryChanged">
                             <Grid Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
@@ -194,7 +171,7 @@
                                     <DataTrigger Binding="{Binding IsExpanded, ElementName=SignalDetails}" Value="True"><Setter Property="MinHeight" Value="660" /></DataTrigger>
                                 </Style.Triggers></Style></Grid.Style>
                                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" MinHeight="220" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                                <Grid Margin="0,4,0,24">
+                                <Grid Margin="0,4,0,16">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="256" /></Grid.ColumnDefinitions>
                                     <StackPanel Margin="0,0,16,0">
                                         <TextBlock Text="Potência do sinal" FontSize="{StaticResource TextSmall}" FontWeight="SemiBold" Foreground="{StaticResource Muted}" />
@@ -205,7 +182,6 @@
                                                 <TextBlock Text="dBm" FontSize="{StaticResource TextHeading}" Foreground="{StaticResource Muted}" VerticalAlignment="Bottom" Margin="8,0,0,12" />
                                             </StackPanel>
                                         </Viewbox>
-                                        <TextBlock Text="{Binding Position}" Style="{StaticResource Caption}" FontSize="{StaticResource TextMetadata}" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                         <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
@@ -226,14 +202,9 @@
                                 </Border>
                                 <Grid Grid.Row="2">
                                     <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-                                    <Grid Margin="0,0,0,12">
-                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                        <StackPanel><TextBlock Text="{Binding HistoryTitle}" FontSize="{StaticResource TextSection}" FontWeight="SemiBold" />
-                                            <TextBlock Text="{Binding HistoryHint}" Style="{StaticResource Caption}" FontSize="{StaticResource TextMetadata}" Margin="0,4,0,0" /></StackPanel>
-                                        <Border Grid.Column="1" Background="{StaticResource AccentTint}" CornerRadius="5" Padding="8,5" VerticalAlignment="Top" Margin="8,0,0,0">
-                                            <TextBlock Text="{Binding StateLabel}" FontSize="{StaticResource TextMetadata}" FontWeight="SemiBold" Foreground="{StaticResource Accent}" />
-                                        </Border>
-                                    </Grid>
+                                    <Border Background="{StaticResource AccentTint}" CornerRadius="5" Padding="8,5" HorizontalAlignment="Right" Margin="0,0,0,12">
+                                        <TextBlock Text="{Binding StateLabel}" FontSize="{StaticResource TextMetadata}" FontWeight="SemiBold" Foreground="{StaticResource Accent}" />
+                                    </Border>
                                     <controls:SignalChart Grid.Row="1" Points="{Binding Points}" TimeAxisLabel="{Binding TimeAxisLabel}" ClipToBounds="True"
                                                           AutomationProperties.Name="Histórico de RSSI em dBm" AutomationProperties.HelpText="Use o mouse ou as setas esquerda e direita para inspecionar as leituras. Home e End vão para a primeira e a última posição." />
                                 </Grid>

@@ -23,7 +23,7 @@ public partial class App : System.Windows.Application
             ex => ex is NativeWifiException native
                 ? $"{native.Issue.Operation}: falha na API Wi-Fi (código {native.Issue.NativeCode?.ToString() ?? "n/a"}). Confira WlanSvc e o consentimento de localização no Windows; executar como administrador não substitui consentimento."
                 : "A operação falhou. Confira a interface Wi-Fi e tente novamente.",
-            signalRefresher: new WindowsWifiSignalRefresher(clock));
+            signalRefresher: new WindowsWifiSignalRefresher(clock), nearbyReader: new WindowsNearbyWifiReader(clock));
         window.DataContext = viewModel;
         window.FloorPlan = new FloorPlanViewModel(viewModel, new JsonFloorPlanProjectStore(),
             new FloorPlanDialogs(() => window.ActiveFloorPlanWindow ?? window), new FloorPlanImageLoader());

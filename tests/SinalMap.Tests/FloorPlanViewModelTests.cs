@@ -541,6 +541,112 @@ public sealed class FloorPlanViewModelTests
         Assert.Empty(h.Icmp.Invocations);
     }
 
+    [Fact]
+    public async Task Search_sort_and_filter_preserve_point_numbers_positions_and_the_saved_project()
+    {
+        var h = new Harness();
+        await ConfigurePlanAsync(h);
+        h.Model.SelectedPointName = "Estoque";
+        var stock = h.Model.SelectedPoint!;
+        await h.Model.AddPointCommand.ExecuteAsync(); h.Model.Place(new(.3, .4)); h.Model.SelectedPointName = "Caixa";
+        Assert.True(await h.Model.SaveAsync());
+        h.Model.SortPointsByName = true;
+        Assert.Equal(new[] { "Caixa", "Estoque" }, h.Model.VisiblePointFeedback.Select(p => p.Name));
+        Assert.Equal(new[] { 2, 1 }, h.Model.VisiblePointFeedback.Select(p => p.Number));
+        h.Model.PointSearch = "  ESTO  ";
+        Assert.Equal(stock.Id, Assert.Single(h.Model.VisiblePointFeedback).PointId);
+        h.Model.PointFilterIndex = 2;
+        Assert.True(h.Model.HasNoVisiblePoints);
+        Assert.Equal(stock.Position, h.Model.Points.Single(p => p.Id == stock.Id).Position);
+        Assert.False(h.Model.IsDirty);
+        Assert.Equal(1, h.Projects.SaveCalls);
+    }
+
+    [Fact]
+    public async Task Choosing_a_hidden_point_reveals_it_and_null_list_selection_does_not_clear_the_target()
+    {
+        var h = new Harness(); await ConfigurePlanAsync(h);
+        var first = h.Model.SelectedPoint!;
+        await h.Model.AddPointCommand.ExecuteAsync(); h.Model.Place(new(.1, .1)); h.Model.SelectedPointName = "Caixa";
+        h.Model.PointSearch = "Inexistente"; h.Model.PointFilterIndex = 2;
+        h.Model.SelectPoint(first.Id);
+        Assert.Equal("", h.Model.PointSearch);
+        Assert.Equal(0, h.Model.PointFilterIndex);
+        Assert.Contains(h.Model.VisiblePointFeedback, p => p.PointId == first.Id);
+        h.Model.SelectedPointId = null;
+        Assert.Equal(first.Id, h.Model.SelectedPointId);
+        Assert.StartsWith("01 ·", h.Model.SelectedPointTitle);
+    }
+
+    [Fact]
+    public async Task Next_unmeasured_uses_the_route_order_and_wraps_without_starting_a_measurement()
+    {
+        var h = new Harness(); await ConfigurePlanAsync(h, prepareProbe: true);
+        var measured = h.Model.SelectedPoint!; await h.Model.MeasureAsync();
+        await h.Model.AddPointCommand.ExecuteAsync(); h.Model.Place(new(.2, .2)); var second = h.Model.SelectedPoint!;
+        await h.Model.AddPointCommand.ExecuteAsync(); h.Model.Place(new(.4, .4)); var third = h.Model.SelectedPoint!;
+        await h.Model.SaveAsync();
+        h.Model.SelectPoint(measured.Id); h.Model.PointFilterIndex = 2;
+        await h.Model.NextUnmeasuredCommand.ExecuteAsync();
+        Assert.Equal(second.Id, h.Model.SelectedPointId);
+        Assert.Equal(0, h.Model.PointFilterIndex);
+        await h.Model.NextUnmeasuredCommand.ExecuteAsync(); Assert.Equal(third.Id, h.Model.SelectedPointId);
+        await h.Model.NextUnmeasuredCommand.ExecuteAsync(); Assert.Equal(second.Id, h.Model.SelectedPointId);
+        Assert.Single(h.Sessions.Saved);
+        Assert.False(h.Model.IsDirty);
+    }
+
+    [Fact]
+    public async Task Review_filter_distinguishes_missing_RSSI_from_unmeasured_points_and_caches_monitor_updates()
+    {
+        var h = new Harness(); await ConfigurePlanAsync(h, prepareProbe: true);
+        h.Wifi.OnRead = (_, id, _) => Task.FromResult(TestData.Wifi(new ManualClock(), id) with { RssiSource = "desconhecida" });
+        await h.Model.MeasureAsync();
+        h.Model.PointFilterIndex = 3;
+        Assert.Equal(SignalVisualBand.Unavailable, Assert.Single(h.Model.VisiblePointFeedback).Band);
+        h.Model.PointFilterIndex = 1;
+        Assert.Empty(h.Model.VisiblePointFeedback);
+        Assert.False(h.Model.NextUnmeasuredCommand.CanExecute(null));
+        var list = h.Model.VisiblePointFeedback;
+        h.Probe.TargetText = "192.0.2.2";
+        Assert.Same(list, h.Model.VisiblePointFeedback);
+        await h.Model.ClearPointFiltersCommand.ExecuteAsync();
+        Assert.Single(h.Model.VisiblePointFeedback);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Review_filter_keeps_partial_or_stale_results_even_when_they_have_RSSI(bool partial)
+    {
+        var h = new Harness(); await ConfigurePlanAsync(h, prepareProbe: true);
+        await h.Model.MeasureAsync();
+        var saved = h.Projects.Saved[^1];
+        var changed = partial ? saved with { Measurements = saved.Measurements.Select(m => m with { Cancelled = true }).ToArray() } :
+            saved with { Router = new(.9, .9) };
+        await h.Projects.SaveAsync(changed, h.Dialogs.SavePath!, default);
+        h.Dialogs.ProjectPath = h.Dialogs.SavePath; await h.Model.OpenAsync();
+        h.Model.PointFilterIndex = 3;
+        var result = Assert.Single(h.Model.VisiblePointFeedback);
+        Assert.True(result.IsPartial || result.HasPlacementMismatch);
+        Assert.True(result.HasMeasurement);
+        Assert.False(h.Model.IsDirty);
+    }
+
+    [Fact]
+    public async Task Starting_and_cancelling_a_new_mark_clears_list_filters_without_creating_a_point()
+    {
+        var h = new Harness(); await ConfigurePlanAsync(h); await h.Model.SaveAsync();
+        h.Model.PointSearch = "Inexistente"; h.Model.PointFilterIndex = 2;
+        await h.Model.AddPointCommand.ExecuteAsync();
+        Assert.True(h.Model.IsPlacing);
+        Assert.Equal("", h.Model.PointSearch); Assert.Equal(0, h.Model.PointFilterIndex);
+        await h.Model.CancelPlacementCommand.ExecuteAsync();
+        Assert.False(h.Model.IsPlacing);
+        Assert.Single(h.Model.Points);
+        Assert.False(h.Model.IsDirty);
+    }
+
     private static async Task ConfigurePlanAsync(Harness h, bool prepareProbe = false)
     {
         await h.Model.ImportAsync();

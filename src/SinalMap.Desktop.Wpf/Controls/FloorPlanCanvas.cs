@@ -27,6 +27,10 @@ public sealed class FloorPlanCanvas : FrameworkElement
     private PlanPosition placementCursor = new(.5, .5);
     private string automationStatus = "";
     private bool cursorVisible;
+    private FloorPlanCamera camera = FloorPlanCamera.Overview;
+    private Point? panOrigin;
+    public event EventHandler? ViewChanged;
+    public string ZoomLabel => $"{camera.Zoom * 100:0}%";
     // O hit test acompanha as etiquetas visíveis até a próxima renderização.
     private readonly List<(Guid PointId, Rect Bounds)> pointLabelBounds = [];
 
@@ -51,6 +55,7 @@ public sealed class FloorPlanCanvas : FrameworkElement
     public static readonly DependencyProperty SelectedPointIdProperty = Register(nameof(SelectedPointId), typeof(Guid?), null);
     public static readonly DependencyProperty PlacementModeProperty = Register(nameof(PlacementMode), typeof(FloorPlanPlacementMode), FloorPlanPlacementMode.Select);
     public static readonly DependencyProperty IsPlacementEnabledProperty = Register(nameof(IsPlacementEnabled), typeof(bool), true);
+    public static readonly DependencyProperty IsPanModeProperty = Register(nameof(IsPanMode), typeof(bool), false);
 
     public ImageSource? Image { get => (ImageSource?)GetValue(ImageProperty); set => SetValue(ImageProperty, value); }
     public PlanPosition? Router { get => (PlanPosition?)GetValue(RouterProperty); set => SetValue(RouterProperty, value); }
@@ -62,6 +67,26 @@ public sealed class FloorPlanCanvas : FrameworkElement
     public Guid? SelectedPointId { get => (Guid?)GetValue(SelectedPointIdProperty); set => SetValue(SelectedPointIdProperty, value); }
     public FloorPlanPlacementMode PlacementMode { get => (FloorPlanPlacementMode)GetValue(PlacementModeProperty); set => SetValue(PlacementModeProperty, value); }
     public bool IsPlacementEnabled { get => (bool)GetValue(IsPlacementEnabledProperty); set => SetValue(IsPlacementEnabledProperty, value); }
+    public bool IsPanMode { get => (bool)GetValue(IsPanModeProperty); set => SetValue(IsPanModeProperty, value); }
+
+    public void ZoomIn() => ZoomAt(1.25, new(ActualWidth / 2, ActualHeight / 2));
+    public void ZoomOut() => ZoomAt(.8, new(ActualWidth / 2, ActualHeight / 2));
+    public void FitImage() { camera = FloorPlanCamera.Overview; SetCurrentValue(IsPanModeProperty, false); RefreshView(); }
+    public void FocusSelectedPoint()
+    {
+        if (Points?.FirstOrDefault(p => p.Id == SelectedPointId) is { } point)
+        {
+            camera = camera.Focus(point.Position);
+            RefreshView();
+        }
+    }
+
+    private void RefreshView() { pointLabelBounds.Clear(); InvalidateVisual(); ViewChanged?.Invoke(this, EventArgs.Empty); }
+    private void ZoomAt(double factor, Point anchor)
+    {
+        camera = camera.ZoomAt(FittedViewport(), factor, anchor.X, anchor.Y);
+        RefreshView();
+    }
 
     private static DependencyProperty Register(string name, Type type, object? initial) =>
         DependencyProperty.Register(name, type, typeof(FloorPlanCanvas),
@@ -70,11 +95,22 @@ public sealed class FloorPlanCanvas : FrameworkElement
 
     private void OnPropertyChanged(DependencyProperty property)
     {
+        if (property == ImageProperty) FitImage();
+        if (property == PlacementModeProperty && PlacementMode != FloorPlanPlacementMode.Select)
+            SetCurrentValue(IsPanModeProperty, false);
         if (property == PlacementModeProperty || property == SelectedPointIdProperty || property == ImageProperty)
         {
             placementCursor = PlacementMode == FloorPlanPlacementMode.Router && FloorPlanViewport.IsNormalized(Router) ? Router! :
                 Points?.FirstOrDefault(point => point.Id == SelectedPointId)?.Position ?? new(.5, .5);
             cursorVisible = IsKeyboardFocused && PlacementMode != FloorPlanPlacementMode.Select;
+        }
+        if (property == SelectedPointIdProperty && camera.Zoom > 1 &&
+            Points?.FirstOrDefault(p => p.Id == SelectedPointId) is { } selected &&
+            CurrentViewport().ToDisplay(selected.Position) is { } pixel &&
+            (pixel.X < 32 || pixel.Y < 32 || pixel.X > ActualWidth - 32 || pixel.Y > ActualHeight - 32))
+        {
+            camera = camera.Focus(selected.Position);
+            RefreshView();
         }
         UpdateState();
     }
@@ -105,6 +141,7 @@ public sealed class FloorPlanCanvas : FrameworkElement
                 if (point is not null && viewport.ToDisplay(point.Position) is { } pixel)
                 {
                     var center = new Point(pixel.X, pixel.Y);
+                    if (center.X < -HitRadius || center.Y < -HitRadius || center.X > ActualWidth + HitRadius || center.Y > ActualHeight + HitRadius) continue;
                     var feedback = FeedbackFor(point.Id);
                     DrawPoint(dc, center, feedback?.Number ?? index + 1, point.Id == SelectedPointId || point.Id == CollectionPointId, feedback);
                     rendered.Add((point, center, feedback));
@@ -120,7 +157,7 @@ public sealed class FloorPlanCanvas : FrameworkElement
                 foreach (var item in rendered.OrderByDescending(item => item.Point.Id == CollectionPointId ? 2 : item.Point.Id == SelectedPointId ? 1 : 0))
                     if (item.Feedback is { } feedback)
                         DrawPointResult(dc, viewport, item.Center, feedback, markerBounds);
-            if (cursorVisible && IsPlacementEnabled && PlacementMode != FloorPlanPlacementMode.Select &&
+            if (cursorVisible && !IsPanMode && IsPlacementEnabled && PlacementMode != FloorPlanPlacementMode.Select &&
                 viewport.ToDisplay(placementCursor) is { } cursor)
             {
                 var center = new Point(cursor.X, cursor.Y);
@@ -183,7 +220,8 @@ public sealed class FloorPlanCanvas : FrameworkElement
             new Rect(center.X + 24, top, width, height),
             new Rect(center.X - 24 - width, top, width, height)
         };
-        var bounds = new Rect(viewport.Left + 2, viewport.Top + 2, Math.Max(0, viewport.Width - 4), Math.Max(0, viewport.Height - 4));
+        var bounds = Rect.Intersect(new(viewport.Left + 2, viewport.Top + 2, Math.Max(0, viewport.Width - 4), Math.Max(0, viewport.Height - 4)),
+            new Rect(4, 4, Math.Max(0, ActualWidth - 8), Math.Max(0, ActualHeight - 8)));
         foreach (var label in candidates)
         {
             if (!bounds.Contains(label) || markers.Any(marker => marker.IntersectsWith(label)) ||
@@ -275,7 +313,9 @@ public sealed class FloorPlanCanvas : FrameworkElement
 
     private Brush ThemeBrush(string key) => (Brush)FindResource(key);
 
-    private FloorPlanViewport CurrentViewport()
+    private FloorPlanViewport CurrentViewport() => camera.Apply(FittedViewport());
+
+    private FloorPlanViewport FittedViewport()
     {
         if (Image is not { } image) return default;
         var fitted = FloorPlanViewport.Fit(ActualWidth - ImageInset * 2, ActualHeight - ImageInset * 2, image.Width, image.Height);
@@ -285,6 +325,15 @@ public sealed class FloorPlanCanvas : FrameworkElement
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
+        if (panOrigin is { } origin)
+        {
+            var current = e.GetPosition(this);
+            camera = camera.Pan(FittedViewport(), current.X - origin.X, current.Y - origin.Y);
+            panOrigin = current;
+            ToolTip = null;
+            RefreshView();
+            return;
+        }
         var wasCursorVisible = cursorVisible;
         var mouse = e.GetPosition(this);
         var viewport = CurrentViewport();
@@ -314,6 +363,10 @@ public sealed class FloorPlanCanvas : FrameworkElement
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
         base.OnMouseLeftButtonDown(e);
+        if (IsPanMode)
+        {
+            BeginPan(e.GetPosition(this)); e.Handled = true; return;
+        }
         // O foco pode atualizar o layout; resolva o alvo com a geometria que recebeu o clique.
         var mouse = e.GetPosition(this);
         var viewport = CurrentViewport();
@@ -333,6 +386,41 @@ public sealed class FloorPlanCanvas : FrameworkElement
         UpdateState();
         InvalidateVisual();
         e.Handled = true;
+    }
+
+    protected override void OnMouseWheel(MouseWheelEventArgs e)
+    {
+        base.OnMouseWheel(e);
+        if (Image is null) return;
+        ZoomAt(e.Delta > 0 ? 1.25 : .8, e.GetPosition(this)); e.Handled = true;
+    }
+
+    protected override void OnMouseDown(MouseButtonEventArgs e)
+    {
+        base.OnMouseDown(e);
+        if (e.ChangedButton == MouseButton.Middle) { BeginPan(e.GetPosition(this)); e.Handled = true; }
+    }
+
+    private void BeginPan(Point position)
+    {
+        Focus();
+        if (Image is null || camera.Zoom <= 1) return;
+        panOrigin = position; cursorVisible = false; ToolTip = null;
+        CaptureMouse(); UpdateState();
+    }
+
+    protected override void OnMouseUp(MouseButtonEventArgs e)
+    {
+        base.OnMouseUp(e);
+        if (panOrigin is not null && e.ChangedButton is MouseButton.Left or MouseButton.Middle)
+        {
+            panOrigin = null; ReleaseMouseCapture(); UpdateState(); e.Handled = true;
+        }
+    }
+
+    protected override void OnLostMouseCapture(MouseEventArgs e)
+    {
+        base.OnLostMouseCapture(e); panOrigin = null; UpdateState();
     }
 
     private FloorPlanPoint? FindPoint(FloorPlanViewport viewport, Point mouse)
@@ -371,6 +459,20 @@ public sealed class FloorPlanCanvas : FrameworkElement
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
+        if (Image is not null)
+        {
+            switch (e.Key)
+            {
+                case Key.Add or Key.OemPlus: ZoomIn(); e.Handled = true; return;
+                case Key.Subtract or Key.OemMinus: ZoomOut(); e.Handled = true; return;
+                case Key.D0 or Key.NumPad0: FitImage(); e.Handled = true; return;
+            }
+            if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
+            {
+                var delta = e.Key switch { Key.Left => new Vector(64, 0), Key.Right => new Vector(-64, 0), Key.Up => new Vector(0, 64), Key.Down => new Vector(0, -64), _ => default };
+                if (delta != default) { camera = camera.Pan(FittedViewport(), delta.X, delta.Y); RefreshView(); e.Handled = true; return; }
+            }
+        }
         if (!IsPlacementEnabled || !CurrentViewport().IsValid) return;
         if (PlacementMode == FloorPlanPlacementMode.Select)
         {
@@ -412,12 +514,13 @@ public sealed class FloorPlanCanvas : FrameworkElement
     {
         FloorPlanPlacementMode.Router => "Clique para marcar o roteador. Pelo teclado: setas e Enter; Shift ajusta com mais precisão; Home centraliza.",
         FloorPlanPlacementMode.Point => "Clique para marcar o ponto de medição. Pelo teclado: setas e Enter; Shift ajusta com mais precisão; Home centraliza.",
-        _ => "Clique em um ponto para selecioná-lo. Pelo teclado: setas, Home e End alternam os pontos."
+        _ => "Selecione um ponto. Roda do mouse: zoom; botão do meio: arrastar. Teclado: +/−, 0 para ajustar, Ctrl+setas para deslocar; setas alternam os pontos."
     };
 
     private void UpdateState()
     {
-        Cursor = IsPlacementEnabled && PlacementMode != FloorPlanPlacementMode.Select ? Cursors.Cross : Cursors.Arrow;
+        Cursor = panOrigin is not null ? Cursors.ScrollAll : IsPanMode ? Cursors.Hand :
+            IsPlacementEnabled && PlacementMode != FloorPlanPlacementMode.Select ? Cursors.Cross : Cursors.Arrow;
         var selected = Points?.FirstOrDefault(point => point.Id == SelectedPointId);
         var mode = PlacementMode switch { FloorPlanPlacementMode.Router => "Marcar roteador", FloorPlanPlacementMode.Point => "Marcar ponto de medição", _ => "Selecionar ponto" };
         var status = Image is null ? "Nenhuma planta carregada" : !IsPlacementEnabled ? "Marcações bloqueadas durante a operação" :

@@ -38,17 +38,21 @@ public sealed class ProbeViewModel : ObservableObject
     private Task monitoringTask = Task.CompletedTask;
     private readonly IProbeClock clock;
     private readonly IWifiSignalRefresher? signalRefresher;
+    private readonly INearbyWifiReader? nearbyReader;
+    public NearbyNetworksViewModel Nearby { get; } = new();
     private WifiSnapshot? connectedNetwork;
     private bool hasNetworkObservation;
     private int connectedNetworkSequence = -1;
 
     public ProbeViewModel(IWifiMonitor wifi, IIcmpProbe icmp, IProbeClock clock, ISessionStore store,
         Func<string, CancellationToken, Task<ProbeSession>> read, IProbeDialogs dialogs,
-        string outputFolder, Func<Exception, string>? describeError = null, IWifiSignalRefresher? signalRefresher = null)
+        string outputFolder, Func<Exception, string>? describeError = null, IWifiSignalRefresher? signalRefresher = null,
+        INearbyWifiReader? nearbyReader = null)
     {
         this.wifi = wifi;
         this.clock = clock;
         this.signalRefresher = signalRefresher;
+        this.nearbyReader = nearbyReader;
         runner = new(wifi, icmp, clock);
         this.store = store;
         this.read = read;
@@ -236,7 +240,7 @@ public sealed class ProbeViewModel : ObservableObject
             monitoringRequested = false;
             Result = null;
             SavedPath = "";
-            SelectedTabIndex = 0;
+            SelectedTabIndex = 1;
             Signal.Begin();
             Status = signalRefresher is null ?
                 "Medindo por 60 segundos. O sinal em dBm é atualizado a cada leitura concluída; cancelar salva a sessão parcial." :
@@ -279,7 +283,7 @@ public sealed class ProbeViewModel : ObservableObject
             Result = loaded;
             monitoringRequested = false;
             Signal.Load(session);
-            SelectedTabIndex = 0;
+            SelectedTabIndex = 1;
             SavedPath = Path.GetFullPath(path);
             Status = "JSON aberto para análise. O arquivo original foi preservado.";
         });
@@ -328,6 +332,7 @@ public sealed class ProbeViewModel : ObservableObject
         monitoringCancellation?.Cancel();
         if (SelectedInterface is not { State: WifiConnectionState.Connected } selected)
         {
+            Nearby.Pause();
             Signal.WaitForInterface();
             return;
         }
@@ -343,11 +348,13 @@ public sealed class ProbeViewModel : ObservableObject
         {
             var token = cancellation.Token;
             Task refreshTask = Task.CompletedTask;
+            Task nearbyTask = Task.CompletedTask;
             try
             {
                 await previous;
                 token.ThrowIfCancellationRequested();
                 refreshTask = RefreshSignalLoopAsync(id, token);
+                if (nearbyReader is not null) { Nearby.Begin(id); nearbyTask = ReadNearbyLoopAsync(id, token); }
                 var began = clock.Capture();
                 while (true)
                 {
@@ -362,6 +369,7 @@ public sealed class ProbeViewModel : ObservableObject
                     }
                     token.ThrowIfCancellationRequested();
                     UpdateConnectedNetwork(snapshot);
+                    Nearby.DescribeConnection(snapshot);
                     Signal.AcceptPreview(snapshot, clock.ElapsedSince(began.MonotonicTicks));
                     var remaining = ProbeOptions.Interval - clock.ElapsedSince(started.MonotonicTicks);
                     await Task.Delay(remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero, token);
@@ -371,9 +379,29 @@ public sealed class ProbeViewModel : ObservableObject
             finally
             {
                 await refreshTask;
-                if (ReferenceEquals(monitoringCancellation, cancellation)) monitoringCancellation = null;
+                await nearbyTask;
+                if (ReferenceEquals(monitoringCancellation, cancellation)) { monitoringCancellation = null; Nearby.Pause(); }
             }
         }
+    }
+
+    private async Task ReadNearbyLoopAsync(Guid id, CancellationToken token)
+    {
+        try
+        {
+            while (true)
+            {
+                NearbyWifiSnapshot value;
+                try { value = await nearbyReader!.ReadAsync(id, token); }
+                catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                { value = new(id, clock.Capture().Utc, [], [new(IssueKind.AdapterError, "Redes próximas", "Não foi possível consultar o cache BSS.")]); }
+                token.ThrowIfCancellationRequested();
+                Nearby.Accept(value);
+                await Task.Delay(TimeSpan.FromSeconds(5), token);
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
     }
 
     private async Task RefreshSignalLoopAsync(Guid id, CancellationToken token, List<WifiScanObservation>? scans = null)
@@ -415,6 +443,7 @@ public sealed class ProbeViewModel : ObservableObject
 
     public async Task<bool> RequestCloseAsync()
     {
+        Nearby.Pause();
         closing = true;
         monitoringCancellation?.Cancel();
         RefreshState();
@@ -433,6 +462,7 @@ public sealed class ProbeViewModel : ObservableObject
     {
         if (IsBusy || closing) return Task.CompletedTask;
         Operation = next;
+        Nearby.Pause();
         ClearConnectedNetwork();
         monitoringCancellation?.Cancel();
         Error = "";

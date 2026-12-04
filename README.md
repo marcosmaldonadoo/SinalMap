@@ -6,7 +6,7 @@
 
 A logo apresenta a identidade visual usada na janela técnica.
 
-**SinalMap 1.2.0** — aplicativo open source de monitoramento e coleta Wi-Fi para Windows. Inclui planta da loja com medições por ponto, janela WPF e console, com Native Wi-Fi API, ICMP, JSON local e análise descritiva.
+**SinalMap 1.2.1** — aplicativo open source de monitoramento e coleta Wi-Fi para Windows. Inclui planta da loja com medições por ponto, janela WPF e console, com Native Wi-Fi API, ICMP, JSON local e análise descritiva.
 
 A documentação do projeto é mantida em **português brasileiro**. A versão em inglês será preparada em uma etapa futura.
 
@@ -14,9 +14,11 @@ O objetivo é inspecionar os dados fornecidos pelo Windows e pelos drivers sem i
 
 ## Baixar e abrir no Windows
 
-Baixe **[SinalMap-v1.2.0-win-x64.exe](https://github.com/marcosmaldonadoo/SinalMap/releases/download/v1.2.0/SinalMap-v1.2.0-win-x64.exe)** na [release v1.2.0](https://github.com/marcosmaldonadoo/SinalMap/releases/tag/v1.2.0) e abra o arquivo. A aplicação gráfica é um executável único e portátil, com .NET incluído; não exige extrair um ZIP, manter DLLs ao lado ou instalar SDK/runtime separadamente.
+Baixe **[SinalMap-v1.2.1-win-x64.exe](https://github.com/marcosmaldonadoo/SinalMap/releases/download/v1.2.1/SinalMap-v1.2.1-win-x64.exe)** na [release v1.2.1](https://github.com/marcosmaldonadoo/SinalMap/releases/tag/v1.2.1) e abra o arquivo. A aplicação gráfica é um executável único e portátil, com .NET incluído; não exige extrair um ZIP, manter DLLs ao lado ou instalar SDK/runtime separadamente.
 
-O pacote **SinalMap-Console-v1.2.0-win-x64.zip** contém a ferramenta de linha de comando e continua exigindo a extração de toda a pasta. Os downloads são para Windows x64, sem instalador ou assinatura digital. Os [passos de uso](docs/como-executar.md), as [notas da versão](docs/releases/v1.2.0.md) e o [guia da planta](docs/planta-pontos-medicao.md) detalham o escopo e os limites.
+O pacote **SinalMap-Console-v1.2.1-win-x64.zip** contém a ferramenta de linha de comando e continua exigindo a extração de toda a pasta. Os downloads são para Windows x64, sem instalador ou assinatura digital. Os [passos de uso](docs/como-executar.md), as [notas da versão](docs/releases/v1.2.1.md) e o [guia da planta](docs/planta-pontos-medicao.md) detalham o escopo e os limites.
+
+A primeira aba **Redes e canais** mostra anúncios próximos em 2,4/5 GHz e uma sugestão informativa de canal. Consulte as [fontes, critérios e limites da comparação](docs/redes-canais.md).
 
 ## Pré-requisitos
 
@@ -47,19 +49,19 @@ Para preparar o executável único, o ZIP do console e os hashes SHA-256 no Wind
 ./scripts/Publish-Release.ps1
 ```
 
-Os downloads ficam em `artifacts/releases/1.2.0/`, fora do controle de versão. O script verifica que a publicação WPF produziu somente um `.exe`, sem arquivos de suporte externos, e recusa sobrescrever downloads existentes; use `-ArtifactRoot` para gerar em outra pasta. O perfil `src/SinalMap.Desktop.Wpf/Properties/PublishProfiles/Portable-win-x64.pubxml` usa publicação autocontida, bibliotecas nativas incluídas, compressão e nenhuma remoção de código por trimming. O CI também verifica essa distribuição no Windows.
+Os downloads ficam em `artifacts/releases/1.2.1/`, fora do controle de versão. O script verifica que a publicação WPF produziu somente um `.exe`, sem arquivos de suporte externos, e recusa sobrescrever downloads existentes; use `-ArtifactRoot` para gerar em outra pasta. O perfil `src/SinalMap.Desktop.Wpf/Properties/PublishProfiles/Portable-win-x64.pubxml` usa publicação autocontida, bibliotecas nativas incluídas, compressão e nenhuma remoção de código por trimming. O CI também verifica essa distribuição no Windows.
 
 ## Abrir a janela técnica no Windows
 
-Esta seção descreve a interface distribuída na versão 1.2.0.
+Esta seção descreve a interface distribuída na versão 1.2.1.
 
 ```powershell
 dotnet run --project src/SinalMap.Desktop.Wpf -c Release
 ```
 
-Ao abrir a janela, a aba **Visão geral** acompanha o RSSI da interface conectada selecionada, aproximadamente uma vez por segundo, sem iniciar teste, enviar ICMP ou gravar arquivo. Havendo mais de uma interface conectada, selecione uma. O gráfico mantém até 60 leituras da janela recente de 60 s; o horário indica a resposta da consulta do Windows, não uma garantia de nova recepção pelo rádio.
+Ao abrir a janela, a aba **Redes e canais** mostra as redes próximas em cache, separadas em 2,4 e 5 GHz. O aplicativo seleciona automaticamente a única interface Wi-Fi conectada; se houver várias, deixe somente a interface de medição conectada e pressione `F5`. O seletor manual foi retirado da janela nesta revisão. A aba **Sinal** acompanha o RSSI aproximadamente uma vez por segundo, sem iniciar teste, enviar ICMP ou gravar arquivo. Seu gráfico mantém até 60 leituras da janela recente de 60 s; o horário indica a resposta da consulta do Windows, não uma garantia de nova recepção pelo rádio.
 
-O campo **Rede conectada · SSID**, abaixo do seletor de interface, mostra o nome retornado pelo Windows nas mesmas consultas do monitor e da coleta. Trocas de rede e desconexões atualizam esse campo; quando o Windows não fornece um nome textual, ele fica indisponível. Ao analisar um JSON, o campo indica **Monitor pausado**, sem apresentar a rede do arquivo como conexão atual.
+O campo **Rede conectada · SSID**, na coluna lateral, mostra o nome retornado pelo Windows nas mesmas consultas do monitor e da coleta. Trocas de rede e desconexões atualizam esse campo; quando o Windows não fornece um nome textual, ele fica indisponível. Ao analisar um JSON, o campo indica **Monitor pausado**, sem apresentar a rede do arquivo como conexão atual.
 
 A janela solicita uma **varredura Wi-Fi a cada 5 segundos**, também durante o teste de 60 s, e prioriza o RSSI da consulta em tempo real para conexões de enlace único não MLO. Isso corrige o caso observado neste adaptador, em que somente consultar repetidamente mantinha o RSSI estático. Varreduras podem aumentar a latência; a tela, o resumo e o JSON registram essa condição. A confirmação de conclusão é acompanhada separadamente do pedido. Consulte o [diagnóstico e os limites da correção](docs/correcao-rssi-estatico.md).
 
@@ -141,6 +143,8 @@ O relatório mostra os dois resumos e a compatibilidade dos contextos registrado
 | Mudanças de BSSID | Mudanças observadas entre amostras, com indicação de lacunas e de SSID diferente |
 
 Cada campo opcional sem suporte permanece **`null`**, com motivo em `issues`. Não há medições geradas ou modo de demonstração no executável. Dados sintéticos existem exclusivamente nos testes.
+
+A tabela acima descreve os campos da coleta. A aba **Redes e canais** usa uma consulta separada do cache BSS: seu canal é calculado da frequência e sua largura é a anunciada nos elementos HT/VHT suportados. Esses anúncios não são gravados no JSON de coleta ou no projeto de planta.
 
 O console informa separadamente quantas posições têm RSSI, canal e frequência disponíveis. **Uma leitura da conexão Wi-Fi não garante que todos esses campos foram obtidos.** Se a primeira consulta de RSSI falhar e a alternativa funcionar, o erro original permanece em `issues` e `rssiSource` identifica a consulta que forneceu o valor. Se ambas falharem, RSSI e fonte ficam nulos.
 

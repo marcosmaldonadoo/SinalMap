@@ -7,6 +7,78 @@ namespace SinalMap.Tests;
 
 public sealed class ProbeViewModelTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Nearby_cache_queries_do_not_send_ICMP_save_or_interrupt_RSSI_when_they_fail(bool fails)
+    {
+        var nearby = new NearbyReader { Fail = fails };
+        var h = new Harness(nearbyReader: nearby);
+        await h.Model.RefreshAsync();
+        h.Model.StartMonitoring();
+        Assert.Equal(1, nearby.Calls);
+        Assert.NotEmpty(h.Model.Signal.Points);
+        Assert.Empty(h.Icmp.Invocations);
+        Assert.Empty(h.Store.Sessions);
+        Assert.Equal(fails ? 0 : 1, h.Model.Nearby.Networks.Count);
+        if (fails) Assert.Contains("Não foi possível consultar", h.Model.Nearby.Status);
+        Assert.True(await h.Model.RequestCloseAsync());
+    }
+
+    [Fact]
+    public async Task Opening_history_pauses_nearby_analysis_and_rejects_a_late_cache_response()
+    {
+        var pending = new TaskCompletionSource<NearbyWifiSnapshot>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var nearby = new NearbyReader { Pending = pending };
+        var h = new Harness(nearbyReader: nearby);
+        await h.Model.RefreshAsync();
+        h.Model.StartMonitoring();
+        Assert.Equal(1, nearby.Calls);
+        var opening = h.Model.OpenAsync("local.json");
+        Assert.Equal("Análise pausada", h.Model.Nearby.AdviceTitle);
+        Assert.True(nearby.Token.IsCancellationRequested);
+        Assert.False(opening.IsCompleted);
+        pending.SetResult(NearbyReader.Value(TestData.InterfaceId));
+        await opening.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Empty(h.Model.Nearby.Networks);
+        Assert.NotNull(h.Model.Result);
+        Assert.Empty(h.Icmp.Invocations);
+        Assert.Empty(h.Store.Sessions);
+        Assert.True(await h.Model.RequestCloseAsync());
+    }
+
+    [Fact]
+    public async Task Collection_pauses_the_nearby_cache_loop_and_keeps_existing_acquisition_behavior()
+    {
+        var nearby = new NearbyReader();
+        var h = new Harness(nearbyReader: nearby);
+        await h.Model.RefreshAsync();
+        h.Model.StartMonitoring();
+        Assert.Single(h.Model.Nearby.Networks);
+        await h.Model.StartAsync();
+        Assert.Equal(1, nearby.Calls);
+        Assert.Equal("Análise pausada", h.Model.Nearby.AdviceTitle);
+        Assert.Equal(60, h.Icmp.Invocations.Count);
+        Assert.Single(h.Store.Sessions);
+        Assert.Equal(1, h.Model.SelectedTabIndex);
+        Assert.True(await h.Model.RequestCloseAsync());
+    }
+
+    private sealed class NearbyReader : INearbyWifiReader
+    {
+        public bool Fail { get; init; }
+        public int Calls { get; private set; }
+        public CancellationToken Token { get; private set; }
+        public TaskCompletionSource<NearbyWifiSnapshot>? Pending { get; init; }
+        public static NearbyWifiSnapshot Value(Guid id) => new(id, WifiChannelTests.Now, [WifiChannelTests.Network()], []);
+        public Task<NearbyWifiSnapshot> ReadAsync(Guid id, CancellationToken token)
+        {
+            Calls++; Token = token;
+            if (Fail) throw new InvalidOperationException("synthetic private text");
+            return Pending?.Task ?? Task.FromResult(Value(id));
+        }
+    }
+
     [Fact]
     public async Task Collection_waits_for_an_accepted_preview_scan_and_records_only_its_own_scan_results()
     {
@@ -497,7 +569,7 @@ public sealed class ProbeViewModelTests
         public ProbeViewModel Model { get; }
         public int ReadCalls { get; private set; }
         public bool ReadFailure { get; set; }
-        public Harness(bool presetTarget = true, IWifiSignalRefresher? signalRefresher = null)
+        public Harness(bool presetTarget = true, IWifiSignalRefresher? signalRefresher = null, INearbyWifiReader? nearbyReader = null)
         {
             var clock = new ManualClock();
             Wifi = new(clock);
@@ -507,7 +579,7 @@ public sealed class ProbeViewModelTests
                 ReadCalls++;
                 if (ReadFailure) throw new InvalidDataException("synthetic private text");
                 return await TestData.Session();
-            }, Dialogs, Path.Combine(Path.GetTempPath(), "sinalmap-simulated"), signalRefresher: signalRefresher);
+            }, Dialogs, Path.Combine(Path.GetTempPath(), "sinalmap-simulated"), signalRefresher: signalRefresher, nearbyReader: nearbyReader);
             if (presetTarget) Model.TargetText = "192.0.2.1";
         }
     }

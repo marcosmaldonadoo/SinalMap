@@ -12,6 +12,8 @@ Em 2026-10-22, após revisar a implementação local solicitada, o responsável 
 
 ## Integridade das observações
 
+Em 2026-12-03, o responsável aprovou publicar a revisão local como v1.2.1, incluindo navegação e organização da planta, simplificação da tela principal e gráfico das redes próximas em 2,4/5 GHz. A sugestão de canal é informativa, baseada nos anúncios BSS em cache, sem alterar o roteador, as permissões ou a cadência de varreduras. Larguras HT/VHT suportadas são identificadas como anunciadas; informações incompletas impedem a sugestão. Essa autorização não inclui simulação, mapas de calor, 6 GHz ou novos formatos de arquivo.
+
 A extensão de 2026-10-20 solicitada pelo responsável inclui o valor de RSSI em dBm e seu gráfico ao vivo na janela. A publicação de amostras não deve bloquear a agenda; ausência e mudança de contexto precisam interromper a linha. Continuam vigentes a sessão de 60 segundos e as consultas/fontes já existentes.
 
 A solicitação posterior inclui monitoramento contínuo de RSSI sem iniciar um teste, sem ICMP nem gravação, e sugestão do gateway IPv4 da interface selecionada. O monitor pausa antes de coleta ou abertura de histórico; a sugestão permanece editável e não substitui um destino alterado pelo usuário.
