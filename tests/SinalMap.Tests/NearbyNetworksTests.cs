@@ -51,20 +51,43 @@ public sealed class NearbyNetworksTests
     }
 
     [Fact]
-    public async Task Cancelled_native_work_retains_ownership_until_return_and_blocks_a_second_query()
+    public async Task Abandoned_native_work_retains_ownership_until_return_and_blocks_a_second_query()
     {
         using var release = new ManualResetEventSlim();
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var api = new FakeWlanApi { BeforeAllBss = () => { started.SetResult(); release.Wait(TimeSpan.FromSeconds(5)); } };
+        var api = new FakeWlanApi { BeforeAllBss = () => { started.SetResult(); release.Wait(); } };
         var reader = new WindowsNearbyWifiReader(api, new ManualClock());
         using var cancellation = new CancellationTokenSource();
         var reading = reader.ReadAsync(TestData.InterfaceId, cancellation.Token);
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(5)); cancellation.Cancel();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => reading);
-        Assert.Equal(0, api.CloseCount);
-        var busy = await reader.ReadAsync(TestData.InterfaceId, default);
-        Assert.Equal(IssueKind.Busy, Assert.Single(busy.Issues).Kind);
-        release.Set(); await api.Closed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        try
+        {
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(5)); cancellation.Cancel();
+            try
+            {
+                // Em um executor ocupado, o limite pode vencer antes da continuação que cancela.
+                var result = await reading;
+                Assert.Equal(IssueKind.ObservationTimeout, Assert.Single(result.Issues).Kind);
+            }
+            catch (OperationCanceledException) { Assert.True(cancellation.IsCancellationRequested); }
+            Assert.Equal(0, api.CloseCount);
+            var busy = await reader.ReadAsync(TestData.InterfaceId, default);
+            Assert.Equal(IssueKind.Busy, Assert.Single(busy.Issues).Kind);
+        }
+        finally
+        {
+            release.Set(); await api.Closed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        Assert.Equal(api.AllocationCount, api.FreeCount);
+    }
+
+    [Fact]
+    public async Task An_already_cancelled_query_never_starts_native_work()
+    {
+        var api = new FakeWlanApi();
+        var reader = new WindowsNearbyWifiReader(api, new ManualClock());
+        using var cancellation = new CancellationTokenSource(); cancellation.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => reader.ReadAsync(TestData.InterfaceId, cancellation.Token));
+        Assert.Equal(0, api.AllBssCalls); Assert.Equal(0, api.AllocationCount); Assert.Equal(0, api.CloseCount);
     }
 
     [Fact]

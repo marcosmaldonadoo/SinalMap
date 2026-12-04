@@ -38,7 +38,7 @@ A comparação não identifica quais BSSIDs pertencem ao mesmo rádio físico. R
 
 ## Verificação desta implementação
 
-Ambiente: Windows x64, SDK .NET 10.0.404 e runtime .NET 10.0.15. Compilação Release sem avisos/erros e **371 testes simulados aprovados**, sem falhas ou ignorados. A cobertura inclui buffers e elementos de informação malformados, liberação de memória nativa, cancelamento, códigos de erro, anúncios duplicados, largura desconhecida, comparação por potência e sobreposição, troca de banda e pausa para coleta/histórico sem ICMP adicional.
+Ambiente: Windows x64, SDK .NET 10.0.404 e runtime .NET 10.0.15. Compilação Release sem avisos/erros e **372 testes simulados aprovados**, sem falhas ou ignorados. A cobertura inclui buffers e elementos de informação malformados, liberação de memória nativa, cancelamento, códigos de erro, anúncios duplicados, largura desconhecida, comparação por potência e sobreposição, troca de banda e pausa para coleta/histórico sem ICMP adicional.
 
 Os componentes WPF foram renderizados por software em áreas de 1800 × 1000, 1280 × 800 e 1000 × 700, com redes fictícias. Foram inspecionadas as duas bandas e as situações de largura ausente, consulta negada e análise pausada, sem erros de binding. Essa verificação de componentes não equivale a percorrer a janela nativa por teclado ou redimensioná-la fisicamente.
 
