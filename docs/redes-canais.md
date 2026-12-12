@@ -6,7 +6,7 @@ Recurso incluído na versão 1.2.1, com verificação em 2026-12-03.
 
 A primeira aba, **Redes e canais**, mostra os anúncios de redes Wi-Fi disponíveis no cache do Windows para a interface selecionada automaticamente pelo aplicativo. Alterne entre **2,4 GHz** e **5 GHz**. A aba **Sinal** mantém o gráfico temporal de RSSI; ela é selecionada ao iniciar uma coleta ou abrir um histórico.
 
-O eixo horizontal representa os canais, com espaçamento proporcional à frequência, e o vertical representa RSSI em dBm. A rede conectada recebe destaque ciano e o sufixo **conectada**. As demais cores distinguem redes, sem classificar cobertura. Nomes que se sobrepõem podem ser omitidos no gráfico; a lista abaixo mantém todos os anúncios da banda, ordenados pela conexão atual e pela intensidade do sinal. O gráfico limita a exibição aos 128 anúncios prioritários para conter o custo de desenho.
+O eixo horizontal representa os canais, com espaçamento proporcional à frequência, e o vertical representa RSSI em dBm. A rede conectada recebe destaque e o sufixo **conectada**. As demais cores distinguem redes, sem classificar cobertura. Nomes que se sobrepõem podem ser omitidos no gráfico; a lista abaixo mantém todos os anúncios da banda, ordenados pela conexão atual e pela intensidade do sinal. O gráfico limita a exibição aos 128 anúncios prioritários para conter o custo de desenho.
 
 O contorno usa a largura anunciada nos elementos HT/VHT que foram interpretados. Sem largura válida, aparece apenas um traço vertical no canal observado. Passe o mouse no gráfico ou na linha da tabela para consultar BSSID, fonte, estado do cache e motivos de indisponibilidade. A tabela permite seleção, cópia e rolagem; não é gravada automaticamente.
 

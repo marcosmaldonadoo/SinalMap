@@ -1,10 +1,11 @@
 # SinalMap
 
 <p align="center">
-  <img src="docs/assets/sinalmap-logo.png" alt="Logo do SinalMap: marcador com sinal Wi-Fi sobre uma planta baixa" width="600">
+  <img src="docs/assets/sinalmap-symbol.png" alt="Símbolo do SinalMap: marcador com grade de mapa e ondas Wi-Fi" width="90">
+  <img src="docs/assets/sinalmap-logo.png" alt="SinalMap — Diagnóstico de Wi-Fi" width="420">
 </p>
 
-A logo apresenta a identidade visual usada na janela técnica.
+A marca combina o símbolo de localização e Wi-Fi com o logotipo **SinalMap — Diagnóstico de Wi-Fi**. A [atualização da identidade visual](docs/identidade-visual.md) aplica o azul da marca à interface e incorpora o símbolo ao ícone do executável. Essa revisão visual ainda não faz parte dos downloads 1.2.1 abaixo.
 
 **SinalMap 1.2.1** — aplicativo open source de monitoramento e coleta Wi-Fi para Windows. Inclui planta da loja com medições por ponto, janela WPF e console, com Native Wi-Fi API, ICMP, JSON local e análise descritiva.
 
