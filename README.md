@@ -5,9 +5,9 @@
   <img src="docs/assets/sinalmap-logo.png" alt="SinalMap — Diagnóstico de Wi-Fi" width="420">
 </p>
 
-A marca combina o símbolo de localização e Wi-Fi com o logotipo **SinalMap — Diagnóstico de Wi-Fi**. A [atualização da identidade visual](docs/identidade-visual.md) aplica o azul da marca à interface e incorpora o símbolo ao ícone do executável. Essa revisão visual ainda não faz parte dos downloads 1.2.1 abaixo.
+A marca combina o símbolo de localização e Wi-Fi com o logotipo **SinalMap — Diagnóstico de Wi-Fi**. A [atualização da identidade visual](docs/identidade-visual.md) aplica o azul da marca à interface e incorpora o símbolo ao ícone do executável. Essa identidade visual integra a versão 1.2.2.
 
-**SinalMap 1.2.1** — aplicativo open source de monitoramento e coleta Wi-Fi para Windows. Inclui planta da loja com medições por ponto, janela WPF e console, com Native Wi-Fi API, ICMP, JSON local e análise descritiva.
+**SinalMap 1.2.2** — aplicativo open source de monitoramento e coleta Wi-Fi para Windows. Inclui planta da loja com medições por ponto, janela WPF e console, com Native Wi-Fi API, ICMP, JSON local e análise descritiva.
 
 A documentação do projeto é mantida em **português brasileiro**. A versão em inglês será preparada em uma etapa futura.
 
@@ -15,9 +15,9 @@ O objetivo é inspecionar os dados fornecidos pelo Windows e pelos drivers sem i
 
 ## Baixar e abrir no Windows
 
-Baixe **[SinalMap-v1.2.1-win-x64.exe](https://github.com/marcosmaldonadoo/SinalMap/releases/download/v1.2.1/SinalMap-v1.2.1-win-x64.exe)** na [release v1.2.1](https://github.com/marcosmaldonadoo/SinalMap/releases/tag/v1.2.1) e abra o arquivo. A aplicação gráfica é um executável único e portátil, com .NET incluído; não exige extrair um ZIP, manter DLLs ao lado ou instalar SDK/runtime separadamente.
+Baixe **[SinalMap-v1.2.2-win-x64.exe](https://github.com/marcosmaldonadoo/SinalMap/releases/download/v1.2.2/SinalMap-v1.2.2-win-x64.exe)** na [release v1.2.2](https://github.com/marcosmaldonadoo/SinalMap/releases/tag/v1.2.2) e abra o arquivo. A aplicação gráfica é um executável único e portátil, com .NET incluído; não exige extrair um ZIP, manter DLLs ao lado ou instalar SDK/runtime separadamente.
 
-O pacote **SinalMap-Console-v1.2.1-win-x64.zip** contém a ferramenta de linha de comando e continua exigindo a extração de toda a pasta. Os downloads são para Windows x64, sem instalador ou assinatura digital. Os [passos de uso](docs/como-executar.md), as [notas da versão](docs/releases/v1.2.1.md) e o [guia da planta](docs/planta-pontos-medicao.md) detalham o escopo e os limites.
+O pacote **SinalMap-Console-v1.2.2-win-x64.zip** contém a ferramenta de linha de comando e continua exigindo a extração de toda a pasta. Os downloads são para Windows x64, sem instalador ou assinatura digital. Os [passos de uso](docs/como-executar.md), as [notas da versão](docs/releases/v1.2.2.md) e o [guia da planta](docs/planta-pontos-medicao.md) detalham o escopo e os limites.
 
 A primeira aba **Redes e canais** mostra anúncios próximos em 2,4/5 GHz e uma sugestão informativa de canal. Consulte as [fontes, critérios e limites da comparação](docs/redes-canais.md).
 
@@ -50,11 +50,11 @@ Para preparar o executável único, o ZIP do console e os hashes SHA-256 no Wind
 ./scripts/Publish-Release.ps1
 ```
 
-Os downloads ficam em `artifacts/releases/1.2.1/`, fora do controle de versão. O script verifica que a publicação WPF produziu somente um `.exe`, sem arquivos de suporte externos, e recusa sobrescrever downloads existentes; use `-ArtifactRoot` para gerar em outra pasta. O perfil `src/SinalMap.Desktop.Wpf/Properties/PublishProfiles/Portable-win-x64.pubxml` usa publicação autocontida, bibliotecas nativas incluídas, compressão e nenhuma remoção de código por trimming. O CI também verifica essa distribuição no Windows.
+Os downloads ficam em `artifacts/releases/1.2.2/`, fora do controle de versão. O script verifica que a publicação WPF produziu somente um `.exe`, sem arquivos de suporte externos, e recusa sobrescrever downloads existentes; use `-ArtifactRoot` para gerar em outra pasta. O perfil `src/SinalMap.Desktop.Wpf/Properties/PublishProfiles/Portable-win-x64.pubxml` usa publicação autocontida, bibliotecas nativas incluídas, compressão e nenhuma remoção de código por trimming. O CI também verifica essa distribuição no Windows.
 
 ## Abrir a janela técnica no Windows
 
-Esta seção descreve a interface distribuída na versão 1.2.1.
+Esta seção descreve a interface distribuída na versão 1.2.2.
 
 ```powershell
 dotnet run --project src/SinalMap.Desktop.Wpf -c Release

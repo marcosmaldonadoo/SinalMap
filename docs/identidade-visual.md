@@ -1,6 +1,6 @@
 # Identidade visual do SinalMap
 
-Revisão de 2026-12-12, posterior à release 1.2.1. O responsável forneceu a nova arte com símbolo e logotipo e solicitou sua aplicação na janela, no executável e na paleta da interface.
+Revisão de 2026-12-12, incluída na release 1.2.2 como ajuste de design. O responsável forneceu a nova arte com símbolo e logotipo e solicitou sua aplicação na janela, no executável e na paleta da interface.
 
 ## Arquivos da marca
 

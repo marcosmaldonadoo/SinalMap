@@ -4,7 +4,7 @@
 
 Em 2026-10-22, o responsável aprovou a integração da planta da loja e do feedback visual das medições reais, com distribuição na versão 1.2.0. O fluxo permite importar a foto da planta, indicar onde fica o roteador, escolher pontos e vincular as novas coletas a esses locais. Essa aprovação mantém os limites físicos de validação descritos neste guia; casos ainda não exercitados não passam a ser considerados aprovados.
 
-Na versão gráfica 1.2.1, abra `SinalMap-v1.2.1-win-x64.exe`, disponível na [release oficial](https://github.com/marcosmaldonadoo/SinalMap/releases/tag/v1.2.1). O executável inclui o .NET necessário e dispensa a extração de um ZIP. Consulte o [guia de execução](como-executar.md) para pré-requisitos e verificação do download.
+Na versão gráfica 1.2.2, abra `SinalMap-v1.2.2-win-x64.exe`, disponível na [release oficial](https://github.com/marcosmaldonadoo/SinalMap/releases/tag/v1.2.2). O executável inclui o .NET necessário e dispensa a extração de um ZIP. Consulte o [guia de execução](como-executar.md) para pré-requisitos e verificação do download.
 
 ## Usar a planta
 
