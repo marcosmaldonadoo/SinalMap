@@ -1,303 +1,418 @@
-<Window x:Class="SinalMap.Desktop.Wpf.MainWindow"
-        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:controls="clr-namespace:SinalMap.Desktop.Wpf.Controls"
-        Title="SinalMap — coleta Wi-Fi" Width="1280" Height="860" MinWidth="1000" MinHeight="700"
-        Icon="Assets/sinalmap-icon.ico"
-        Background="{StaticResource Canvas}" Foreground="{StaticResource Ink}" FontFamily="{StaticResource InterfaceFont}" FontSize="{StaticResource TextBody}"
-        Typography.NumeralAlignment="Tabular"
-        UseLayoutRounding="True" SnapsToDevicePixels="True"
-        WindowStartupLocation="CenterScreen" Loaded="OnLoaded" Closing="OnClosing">
-    <Window.Resources>
-        <Style x:Key="ResultTab" TargetType="TabItem" BasedOn="{StaticResource {x:Type TabItem}}">
-            <Setter Property="Visibility" Value="{Binding DataContext.HasResult, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolVisibility}}" />
-        </Style>
-        <Style x:Key="Statistic" TargetType="Border">
-            <Setter Property="Background" Value="{StaticResource SurfaceSubtle}" /><Setter Property="CornerRadius" Value="{StaticResource ControlRadius}" />
-            <Setter Property="Padding" Value="16" /><Setter Property="Margin" Value="12,0,0,0" />
-        </Style>
-    </Window.Resources>
-    <Window.InputBindings>
-        <KeyBinding Key="O" Modifiers="Control" Command="{Binding OpenCommand}" />
-        <KeyBinding Key="L" Modifiers="Control" Command="{Binding MonitorCommand}" />
-        <KeyBinding Key="F5" Command="{Binding RefreshCommand}" />
-    </Window.InputBindings>
-    <Grid Margin="24,20,24,12">
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Window x:Class="SinalMap.Desktop.Wpf.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="clr-namespace:SinalMap.Desktop.Wpf.Controls" Title="SinalMap — coleta Wi-Fi" Width="1360" Height="860" MinWidth="1000" MinHeight="700" Icon="Assets/sinalmap-icon.ico" Background="{StaticResource Canvas}" Foreground="{StaticResource Ink}" FontFamily="{StaticResource InterfaceFont}" FontSize="{StaticResource TextBody}" Typography.NumeralAlignment="Tabular" UseLayoutRounding="True" SnapsToDevicePixels="True" WindowStartupLocation="CenterScreen" Loaded="OnLoaded" Closing="OnClosing">
+  <Window.Resources>
+    <Style x:Key="ResultTab" TargetType="TabItem" BasedOn="{StaticResource {x:Type TabItem}}">
+      <Setter Property="Visibility" Value="{Binding DataContext.HasResult, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolVisibility}}" />
+    </Style>
+    <Style x:Key="Statistic" TargetType="Border" BasedOn="{StaticResource Card}">
+      <Setter Property="Margin" Value="0,0,12,12" />
+    </Style>
+    <Style x:Key="ViewOption" TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+      <Setter Property="MinHeight" Value="36" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="CheckBox">
+            <Border x:Name="Chrome" Background="{StaticResource ControlSurface}" BorderBrush="{StaticResource ControlBorder}" BorderThickness="1" CornerRadius="8" Padding="12,8">
+              <ContentPresenter RecognizesAccessKey="True" VerticalAlignment="Center" />
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Chrome" Property="Background" Value="{StaticResource AccentTint}" />
+                <Setter TargetName="Chrome" Property="BorderBrush" Value="{StaticResource Accent}" />
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="Chrome" Property="BorderBrush" Value="{StaticResource Accent}" />
+              </Trigger>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Chrome" Property="BorderBrush" Value="{StaticResource ControlHover}" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </Window.Resources>
+  <Window.InputBindings>
+    <KeyBinding Key="O" Modifiers="Control" Command="{Binding OpenCommand}" />
+    <KeyBinding Key="L" Modifiers="Control" Command="{Binding MonitorCommand}" />
+    <KeyBinding Key="F5" Command="{Binding RefreshCommand}" />
+  </Window.InputBindings>
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="76" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="30" />
+    </Grid.RowDefinitions>
+    <Border Background="{StaticResource ShellSurface}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="24,12">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <controls:BrandMark HorizontalAlignment="Left" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button Click="OnOpenFloorPlan" IsEnabled="{Binding CanReplaceSession}" Margin="0,0,8,0">
+            <StackPanel Orientation="Horizontal">
+              <Path Data="M0,2 L5,0 11,3 16,1 16,15 11,17 5,14 0,16 Z M5,0 L5,14 M11,3 L11,17" Stroke="{StaticResource Muted}" StrokeThickness="1.5" Width="18" Height="18" Stretch="Uniform" Margin="0,0,8,0" />
+              <TextBlock Text="Planta da loja" />
+            </StackPanel>
+          </Button>
+          <Button Command="{Binding MonitorCommand}" ToolTip="Voltar ao monitoramento (Ctrl+L)" Margin="0,0,16,0" AutomationProperties.Name="Sinal ao vivo">
+            <Button.Style>
+              <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding IsMonitoring}" Value="True">
+                    <Setter Property="Background" Value="{StaticResource AccentTint}" />
+                    <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </Button.Style>
+            <StackPanel Orientation="Horizontal">
+              <Path Data="M0,8 L3,8 5,2 8,14 11,6 13,8 17,8" Stroke="{StaticResource Ink}" StrokeThickness="1.6" Width="18" Height="16" Stretch="Uniform" Margin="0,0,8,0" />
+              <TextBlock Text="Ao vivo" />
+            </StackPanel>
+          </Button>
+          <Button Command="{Binding OpenCommand}" ToolTip="Abrir coleta salva (Ctrl+O)" AutomationProperties.Name="Abrir coleta salva">
+            <StackPanel Orientation="Horizontal">
+              <Path Data="M1,4 L6,4 8,6 17,6 17,16 1,16 Z M1,8 L17,8" Stroke="{StaticResource Muted}" StrokeThickness="1.5" Width="18" Height="18" Stretch="Uniform" Margin="0,0,8,0" />
+              <TextBlock Text="Abrir coleta" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </Grid>
+    </Border>
+    <Grid Grid.Row="1">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="280" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+      <Border Background="{StaticResource ShellSurface}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0" Padding="20">
+        <DockPanel LastChildFill="True">
+          <Border Style="{StaticResource Card}" Padding="14" DockPanel.Dock="Top" Margin="0,0,0,20">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="40" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <Border Background="{StaticResource AccentTint}" CornerRadius="10" Height="36" Width="36">
+                <Path Data="M1,5 Q9,-2 17,5 M4,9 Q9,4 14,9 M7,13 Q9,11 11,13 M9,16 L9,16.5" Stroke="{StaticResource Accent}" StrokeThickness="1.8" Width="20" Height="20" Stretch="Uniform" />
+              </Border>
+              <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                <TextBlock Text="Rede conectada" Style="{StaticResource Caption}" />
+                <TextBlock Text="{Binding ConnectedNetworkName}" FontWeight="SemiBold" FontSize="16" TextWrapping="Wrap" ToolTip="{Binding ConnectedNetworkName}" Margin="0,4,0,0" />
+              </StackPanel>
+            </Grid>
+          </Border>
+          <StackPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+            <Border Background="{StaticResource WarningSurface}" BorderBrush="{StaticResource WarningBorder}" BorderThickness="1" CornerRadius="12" Padding="12" Margin="0,0,0,12" Visibility="{Binding HasPendingSave, Converter={StaticResource BoolVisibility}}">
+              <StackPanel>
+                <TextBlock Text="Sua coleta ainda não foi salva" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{StaticResource WarningInk}" />
+                <TextBlock Text="Os dados permanecem em memória." Style="{StaticResource Caption}" Margin="0,6,0,10" />
+                <Button Content="Escolher onde salvar…" Command="{Binding RetrySaveCommand}" Style="{StaticResource PrimaryButton}" Margin="0,0,0,8" />
+                <Button Content="Descartar sessão…" Command="{Binding DiscardCommand}" Style="{StaticResource QuietButton}" />
+              </StackPanel>
+            </Border>
+            <Button Command="{Binding StartCommand}" MinHeight="52" FontSize="12" AutomationProperties.Name="Iniciar medição de 60 segundos">
+              <Button.Style>
+                <Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding HasPendingSave}" Value="True">
+                      <Setter Property="Visibility" Value="Collapsed" />
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </Button.Style>
+              <StackPanel Orientation="Horizontal">
+                <Path Data="M0,0 L10,6 0,12 Z" Fill="{StaticResource OnAccent}" Width="10" Height="12" Stretch="Uniform" Margin="0,0,10,0" />
+                <TextBlock Text="Coletar por 60 segundos" />
+              </StackPanel>
+            </Button>
+            <Button Content="Cancelar e salvar parcial" Command="{Binding CancelCommand}" Margin="0,8,0,0">
+              <Button.Style>
+                <Style TargetType="Button" BasedOn="{StaticResource QuietButton}">
+                  <Style.Triggers>
+                    <Trigger Property="IsEnabled" Value="False">
+                      <Setter Property="Visibility" Value="Collapsed" />
+                    </Trigger>
+                  </Style.Triggers>
+                </Style>
+              </Button.Style>
+            </Button>
+            <TextBlock Text="Ao terminar, escolha onde salvar o JSON." Style="{StaticResource Caption}" FontSize="11" TextAlignment="Center" Margin="0,10,0,0" />
+          </StackPanel>
+          <ScrollViewer x:Name="CollectionSettingsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="0,0,10,0">
+              <TextBlock Text="C O L E T A" Style="{StaticResource Eyebrow}" Margin="0,0,0,16" />
+              <TextBlock Text="Duração" Style="{StaticResource FieldLabel}" />
+              <Border Background="{StaticResource AccentTint}" BorderBrush="{StaticResource ControlBorder}" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,20">
+                <TextBlock Text="60 segundos" HorizontalAlignment="Center" FontWeight="SemiBold" />
+              </Border>
+              <TextBlock Text="Gateway do Wi-Fi" Style="{StaticResource FieldLabel}" />
+              <Border Background="{StaticResource ControlSurface}" BorderBrush="{StaticResource ControlBorder}" BorderThickness="1" CornerRadius="8" Padding="12">
+                <TextBlock Text="{Binding GatewayLabel}" FontFamily="{StaticResource MeasurementFont}" TextWrapping="Wrap" AutomationProperties.Name="Gateway automático do Wi-Fi" />
+              </Border>
+              <TextBlock Text="{Binding TargetHint}" Style="{StaticResource Caption}" Margin="0,8,0,0" />
+              <TextBlock Text="{Binding TargetError}" Foreground="{StaticResource ErrorInk}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="{Binding HasTargetError, Converter={StaticResource BoolVisibility}}" />
+              <Border Style="{StaticResource Card}" Padding="12,2" Margin="0,20,0,0">
+                <Expander Header="Privacidade dos registros">
+                  <TextBlock Text="O JSON contém identificadores da rede. Revise antes de compartilhar. O teste ICMP usa somente o gateway do Wi-Fi." Style="{StaticResource Caption}" Margin="0,4,0,12" />
+                </Expander>
+              </Border>
+              <StackPanel Margin="0,20,0,0">
+                <Border Background="{StaticResource WarningSurface}" BorderBrush="{StaticResource WarningBorder}" BorderThickness="1" CornerRadius="12" Padding="12" Margin="0,0,0,12">
+                  <StackPanel>
+                    <TextBlock Text="⚠  Varredura Wi-Fi a cada 5 s" FontWeight="SemiBold" Foreground="{StaticResource WarningInk}" FontSize="12" />
+                    <TextBlock Text="No monitor e na coleta. Pode influenciar a latência do teste." Style="{StaticResource Caption}" Margin="0,6,0,0" />
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+      <Grid Grid.Column="1" Margin="24,20,24,16">
         <Grid.RowDefinitions>
-            <RowDefinition Height="72" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="28" />
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-
-        <Grid Grid.Row="0" Margin="0,0,0,16">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-            <Grid Width="204" Height="52" VerticalAlignment="Center" AutomationProperties.Name="SinalMap — diagnóstico de Wi-Fi">
-                <Grid.ColumnDefinitions><ColumnDefinition Width="40" /><ColumnDefinition Width="12" /><ColumnDefinition Width="152" /></Grid.ColumnDefinitions>
-                <Image Source="Assets/sinalmap-symbol.png" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
-                <Image Grid.Column="2" Source="Assets/sinalmap-logo.png" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
-            </Grid>
-            <Grid Grid.Column="1" Margin="24,0,16,0" VerticalAlignment="Center">
-                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                <TextBlock Text="{Binding ActivityTitle}" FontSize="{StaticResource TextHeading}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,4,0,0">
-                    <Ellipse Width="8" Height="8" Margin="0,0,8,0">
-                        <Ellipse.Style><Style TargetType="Ellipse"><Setter Property="Fill" Value="{StaticResource Metadata}" /><Style.Triggers>
-                            <DataTrigger Binding="{Binding IsMonitoring}" Value="True"><Setter Property="Fill" Value="{StaticResource Accent}" /></DataTrigger>
-                            <DataTrigger Binding="{Binding IsBusy}" Value="True"><Setter Property="Fill" Value="{StaticResource WarningInk}" /></DataTrigger>
-                            <DataTrigger Binding="{Binding HasError}" Value="True"><Setter Property="Fill" Value="{StaticResource ErrorInk}" /></DataTrigger>
-                        </Style.Triggers></Style></Ellipse.Style>
-                    </Ellipse>
-                    <TextBlock Text="{Binding OperationLabel}" FontSize="{StaticResource TextMetadata}" FontWeight="SemiBold" Foreground="{StaticResource Muted}" />
-                </StackPanel>
-            </Grid>
-            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button Content="Planta da loja" Click="OnOpenFloorPlan" IsEnabled="{Binding CanReplaceSession}" Margin="0,0,8,0" ToolTip="Importar uma planta e marcar o roteador e os pontos de medição" />
-                <Button Command="{Binding MonitorCommand}" Margin="0,0,8,0" Style="{StaticResource QuietButton}"
-                        ToolTip="Voltar ao monitoramento sem gravar uma coleta (Ctrl+L)" AutomationProperties.Name="Sinal ao vivo">
-                    <StackPanel Orientation="Horizontal">
-                        <Path Data="M0,8 L3,8 5,2 8,14 11,6 13,8 17,8" Stroke="{StaticResource Accent}" StrokeThickness="1.6" Width="18" Height="16" Stretch="Uniform" Margin="0,0,8,0" />
-                        <TextBlock Text="Ao vivo" />
-                    </StackPanel>
-                </Button>
-                <Button Command="{Binding OpenCommand}" ToolTip="Abrir uma coleta salva (Ctrl+O)" AutomationProperties.Name="Abrir coleta salva">
-                    <StackPanel Orientation="Horizontal">
-                        <Path Data="M1,4 L6,4 8,6 17,6 17,16 1,16 Z M1,8 L17,8" Stroke="{StaticResource Accent}" StrokeThickness="1.5" Width="18" Height="18" Stretch="Uniform" Margin="0,0,8,0" />
-                        <TextBlock Text="Abrir coleta" />
-                    </StackPanel>
-                </Button>
+        <DockPanel Margin="0,0,0,16">
+          <Border DockPanel.Dock="Right" Background="{StaticResource AccentTint}" BorderBrush="{StaticResource ControlBorder}" BorderThickness="1" CornerRadius="14" Padding="12,6" VerticalAlignment="Center" Margin="16,0,0,0">
+            <StackPanel Orientation="Horizontal">
+              <Ellipse Width="7" Height="7" Fill="{StaticResource Accent}" Margin="0,0,8,0" />
+              <TextBlock Text="{Binding OperationLabel}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Accent}" />
             </StackPanel>
-        </Grid>
-
-        <Border Grid.Row="1" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="{StaticResource ControlRadius}"
-                Padding="16,12" Margin="0,0,0,16" Visibility="{Binding ShowOperationNotice, Converter={StaticResource BoolVisibility}}"
-                AutomationProperties.Name="Estado da operação">
-            <StackPanel>
-                <TextBlock Text="{Binding Status}" TextWrapping="Wrap" FontSize="{StaticResource TextSmall}" />
-                <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Foreground="{StaticResource ErrorInk}" FontWeight="SemiBold" Margin="0,4,0,0"
-                           Visibility="{Binding HasError, Converter={StaticResource BoolVisibility}}" />
-                <ProgressBar IsIndeterminate="True" Height="3" Foreground="{StaticResource Accent}" Margin="0,8,0,0" BorderThickness="0"
-                             Visibility="{Binding IsBusy, Converter={StaticResource BoolVisibility}}" />
-            </StackPanel>
+          </Border>
+          <TextBlock Text="{Binding ActivityTitle}" FontSize="24" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        </DockPanel>
+        <Border Grid.Row="1" Style="{StaticResource Card}" Padding="12" Margin="0,0,0,12" Visibility="{Binding ShowOperationNotice, Converter={StaticResource BoolVisibility}}" AutomationProperties.Name="Estado da operação">
+          <StackPanel>
+            <TextBlock Text="{Binding Status}" TextWrapping="Wrap" FontSize="12" />
+            <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Foreground="{StaticResource ErrorInk}" Margin="0,6,0,0" Visibility="{Binding HasError, Converter={StaticResource BoolVisibility}}" />
+            <ProgressBar IsIndeterminate="True" Height="3" Margin="0,8,0,0" Visibility="{Binding IsBusy, Converter={StaticResource BoolVisibility}}" />
+          </StackPanel>
         </Border>
-
-        <Grid Grid.Row="2">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="280" /><ColumnDefinition Width="24" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-            <Border Style="{StaticResource Card}" Background="Transparent" BorderThickness="0,0,1,0" CornerRadius="0" Padding="0,8,24,0">
-                <DockPanel LastChildFill="True">
-                    <StackPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
-                        <Border Background="{StaticResource WarningSurface}" BorderBrush="{StaticResource WarningBorder}" BorderThickness="1" CornerRadius="{StaticResource ControlRadius}" Padding="12" Margin="0,0,0,12"
-                                Visibility="{Binding HasPendingSave, Converter={StaticResource BoolVisibility}}">
-                            <StackPanel>
-                                <TextBlock Text="Sua coleta ainda não foi salva" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{StaticResource WarningInk}" />
-                                <TextBlock Text="Os dados estão em memória. Escolha outra pasta e tente novamente." Style="{StaticResource Caption}" Margin="0,8,0,12" />
-                                <Button Content="Escolher outra pasta…" Command="{Binding ChooseFolderCommand}" Margin="0,0,0,8" />
-                                <Button Content="Tentar salvar novamente" Command="{Binding RetrySaveCommand}" Style="{StaticResource PrimaryButton}" Margin="0,0,0,8" />
-                                <Button Content="Descartar sessão…" Command="{Binding DiscardCommand}" Style="{StaticResource QuietButton}" />
-                            </StackPanel>
-                        </Border>
-                        <Button Command="{Binding StartCommand}" MinHeight="48" FontSize="{StaticResource TextSmall}" AutomationProperties.Name="Iniciar medição de 60 segundos">
-                            <Button.Style><Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}"><Style.Triggers>
-                                <DataTrigger Binding="{Binding HasPendingSave}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
-                            </Style.Triggers></Style></Button.Style>
-                            <StackPanel Orientation="Horizontal">
-                                <Path Data="M0,0 L0,12 9,6 Z" Fill="{StaticResource Surface}" Width="9" Height="12" Stretch="Uniform" Margin="2,0,12,0" />
-                                <TextBlock Text="Coletar por 60 segundos" />
-                            </StackPanel>
-                        </Button>
-                        <Button Content="Parar e salvar parcial" Command="{Binding CancelCommand}" Margin="0,8,0,0">
-                            <Button.Style><Style TargetType="Button" BasedOn="{StaticResource QuietButton}">
-                                <Style.Triggers><Trigger Property="IsEnabled" Value="False"><Setter Property="Visibility" Value="Collapsed" /></Trigger></Style.Triggers>
-                            </Style></Button.Style>
-                        </Button>
-                        <TextBlock Text="A coleta será salva em um arquivo JSON." FontSize="{StaticResource TextMetadata}" TextAlignment="Center" Margin="0,12,0,0">
-                            <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Caption}"><Style.Triggers>
-                                <DataTrigger Binding="{Binding HasPendingSave}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
-                            </Style.Triggers></Style></TextBlock.Style>
-                        </TextBlock>
-                    </StackPanel>
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <StackPanel>
-                            <StackPanel>
-                                <TextBlock Text="REDE CONECTADA · SSID" Style="{StaticResource Eyebrow}" />
-                                <TextBlock Text="{Binding ConnectedNetworkName}" ToolTip="{Binding ConnectedNetworkName}"
-                                           FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,0"
-                                           AutomationProperties.Name="Nome da rede Wi-Fi conectada" />
-                            </StackPanel>
-                            <Border Height="1" Background="{StaticResource Line}" Margin="0,24" />
-                            <TextBlock Text="GRAVAÇÃO" Style="{StaticResource Eyebrow}" />
-                            <TextBlock Text="Coleta de 60 segundos" FontSize="{StaticResource TextSection}" FontWeight="SemiBold" Margin="0,4,0,16" />
-                            <Label Content="_Destino IPv4" Target="{Binding ElementName=TargetInput}" Style="{StaticResource FormLabel}" />
-                            <TextBox x:Name="TargetInput" Text="{Binding TargetText, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanReplaceSession}"
-                                     FontFamily="{StaticResource MeasurementFont}" Tag="Ex.: 192.168.1.1" AutomationProperties.Name="Destino IPv4" ToolTip="Gateway ou outro destino autorizado para o teste ICMP">
-                                <TextBox.Style><Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
-                                    <Style.Triggers><DataTrigger Binding="{Binding HasTargetError}" Value="True"><Setter Property="BorderBrush" Value="{StaticResource ErrorBorder}" /></DataTrigger></Style.Triggers>
-                                </Style></TextBox.Style>
-                            </TextBox>
-                            <TextBlock Text="{Binding TargetHint}" Style="{StaticResource Caption}" FontSize="{StaticResource TextMetadata}" Margin="0,8,0,0" />
-                            <TextBlock Text="{Binding TargetError}" TextWrapping="Wrap" Foreground="{StaticResource ErrorInk}" FontSize="{StaticResource TextMetadata}" Margin="0,8,0,0"
-                                       Visibility="{Binding HasTargetError, Converter={StaticResource BoolVisibility}}" />
-                            <Expander Margin="0,16,0,0" AutomationProperties.Name="Pasta de resultados">
-                                <Expander.Style><Style TargetType="Expander" BasedOn="{StaticResource {x:Type Expander}}">
-                                    <Style.Triggers><DataTrigger Binding="{Binding HasPendingSave}" Value="True"><Setter Property="IsExpanded" Value="True" /></DataTrigger></Style.Triggers>
-                                </Style></Expander.Style>
-                                <Expander.Header><StackPanel><TextBlock Text="Pasta de resultados" FontWeight="SemiBold" />
-                                    <TextBlock Text="{Binding OutputFolder}" ToolTip="{Binding OutputFolder}" FontSize="{StaticResource TextMetadata}" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis" MaxWidth="218" Margin="0,4,0,0" /></StackPanel></Expander.Header>
-                                <StackPanel Margin="0,8,0,4">
-                                    <TextBox Text="{Binding OutputFolder, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanEditFolder}"
-                                             AutomationProperties.Name="Pasta dos resultados" TextWrapping="Wrap" MinHeight="58" />
-                                    <Button Content="Escolher pasta…" Command="{Binding ChooseFolderCommand}" Style="{StaticResource QuietButton}" Margin="0,8,0,0" />
-                                </StackPanel>
-                            </Expander>
-                            <Border Background="{StaticResource WarningSurface}" CornerRadius="{StaticResource ControlRadius}" Padding="12" Margin="0,16,0,8">
-                                <StackPanel>
-                                    <TextBlock Text="Varredura Wi-Fi a cada 5 s" FontSize="{StaticResource TextSmall}" FontWeight="SemiBold" Foreground="{StaticResource WarningInk}" />
-                                    <TextBlock Text="A cada 5 s no monitor e na coleta. Pode influenciar a latência do teste." Style="{StaticResource Caption}" FontSize="{StaticResource TextMetadata}" Margin="0,4,0,0" />
-                                </StackPanel>
-                            </Border>
-                            <Expander Header="Privacidade dos registros">
-                                <TextBlock Text="O JSON contém identificadores da rede. Revise o arquivo antes de compartilhar. O teste ICMP usa somente o destino informado." Style="{StaticResource Caption}" FontSize="{StaticResource TextMetadata}" Margin="0,8,0,0" />
-                            </Expander>
+        <TabControl Grid.Row="2" DataContext="{Binding Result}" SelectedIndex="{Binding DataContext.SelectedTabIndex, RelativeSource={RelativeSource AncestorType=Window}, Mode=TwoWay}">
+          <TabItem Header="Redes e canais" DataContext="{Binding DataContext.Nearby, RelativeSource={RelativeSource AncestorType=Window}}">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+              <Border Style="{StaticResource Card}" Padding="20">
+                <controls:NearbyNetworksView MinHeight="580" />
+              </Border>
+            </ScrollViewer>
+          </TabItem>
+          <TabItem Header="Sinal" DataContext="{Binding DataContext.Signal, RelativeSource={RelativeSource AncestorType=Window}}">
+            <ScrollViewer x:Name="SignalScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Tag="{Binding HistoryRevision, Mode=OneWay, NotifyOnTargetUpdated=True}" TargetUpdated="OnSignalHistoryChanged">
+              <Grid Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" MinHeight="540">
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="*" MinHeight="220" />
+                  <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Border Style="{StaticResource Card}" Padding="20" Margin="0,0,0,16">
+                  <StackPanel>
+                    <TextBlock Text="Potência do sinal" Style="{StaticResource Caption}" Margin="0,0,0,8" />
+                    <WrapPanel>
+                      <StackPanel Width="190" Margin="0,0,16,0">
+                        <StackPanel Orientation="Horizontal">
+                          <TextBlock Text="{Binding NumericValue}" Style="{StaticResource Measurement}" FontSize="64" FontWeight="SemiBold" AutomationProperties.Name="{Binding Value, StringFormat=Sinal Wi-Fi: {0}}" />
+                          <TextBlock Text="dBm" Foreground="{StaticResource Muted}" FontSize="18" VerticalAlignment="Bottom" Margin="6,0,0,12" />
                         </StackPanel>
-                    </ScrollViewer>
-                </DockPanel>
-            </Border>
-
-            <Border Grid.Column="2" Style="{StaticResource Card}" Padding="24,16">
-                <TabControl DataContext="{Binding Result}"
-                            SelectedIndex="{Binding DataContext.SelectedTabIndex, RelativeSource={RelativeSource AncestorType=Window}, Mode=TwoWay}">
-                    <TabItem Header="Redes e canais" DataContext="{Binding DataContext.Nearby, RelativeSource={RelativeSource AncestorType=Window}}">
-                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                            <controls:NearbyNetworksView MinHeight="580" Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" />
-                        </ScrollViewer>
-                    </TabItem>
-                    <TabItem Header="Sinal" DataContext="{Binding DataContext.Signal, RelativeSource={RelativeSource AncestorType=Window}}">
-                        <ScrollViewer x:Name="SignalScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                                      Tag="{Binding HistoryRevision, Mode=OneWay, NotifyOnTargetUpdated=True}" TargetUpdated="OnSignalHistoryChanged">
-                            <Grid Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
-                                <Grid.Style><Style TargetType="Grid"><Setter Property="MinHeight" Value="480" /><Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsExpanded, ElementName=SignalDetails}" Value="True"><Setter Property="MinHeight" Value="660" /></DataTrigger>
-                                </Style.Triggers></Style></Grid.Style>
-                                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" MinHeight="220" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                                <Grid Margin="0,4,0,16">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="256" /></Grid.ColumnDefinitions>
-                                    <StackPanel Margin="0,0,16,0">
-                                        <TextBlock Text="Potência do sinal" FontSize="{StaticResource TextSmall}" FontWeight="SemiBold" Foreground="{StaticResource Muted}" />
-                                        <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" MaxHeight="88" Margin="0,4,0,4">
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="{Binding NumericValue}" Style="{StaticResource Measurement}" FontSize="{StaticResource TextReadout}" FontWeight="SemiBold"
-                                                           AutomationProperties.Name="{Binding Value, StringFormat=Sinal Wi-Fi: {0}}" />
-                                                <TextBlock Text="dBm" FontSize="{StaticResource TextHeading}" Foreground="{StaticResource Muted}" VerticalAlignment="Bottom" Margin="8,0,0,12" />
-                                            </StackPanel>
-                                        </Viewbox>
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                        <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                            <StackPanel ToolTip="Menor RSSI registrado nesta janela."><TextBlock Text="Mínimo observado" Style="{StaticResource Caption}" FontSize="{StaticResource TextMetadata}" />
-                                                <TextBlock Text="{Binding Minimum}" Style="{StaticResource Measurement}" FontSize="{StaticResource TextHeading}" Margin="0,4,0,0" /></StackPanel>
-                                            <StackPanel Grid.Column="1" Margin="16,0,0,0" ToolTip="Maior RSSI registrado nesta janela."><TextBlock Text="Máximo observado" Style="{StaticResource Caption}" FontSize="{StaticResource TextMetadata}" />
-                                                <TextBlock Text="{Binding Maximum}" Style="{StaticResource Measurement}" FontSize="{StaticResource TextHeading}" Margin="0,4,0,0" /></StackPanel>
-                                        </Grid>
-                                        <TextBlock Text="Escala de RSSI · dBm" Style="{StaticResource Caption}" FontSize="{StaticResource TextMetadata}" Margin="0,12,0,0" />
-                                        <controls:RssiRuler Value="{Binding CurrentRssiDbm, Mode=OneWay}" Height="44" ToolTip="O marcador acompanha a leitura exibida. A escala se amplia para acomodar valores fora dos limites usuais." />
-                                    </StackPanel>
-                                </Grid>
-                                <Border Grid.Row="1" Background="{StaticResource AccentTint}" CornerRadius="{StaticResource ControlRadius}" Padding="12,9" Margin="0,0,0,16"
-                                        Visibility="{Binding IsCollecting, Converter={StaticResource BoolVisibility}}">
-                                    <StackPanel><TextBlock Text="{Binding ProgressLabel}" FontSize="{StaticResource TextMetadata}" FontWeight="SemiBold" />
-                                        <ProgressBar Value="{Binding ProgressValue, Mode=OneWay}" Maximum="100" Height="4" Foreground="{StaticResource Accent}" BorderThickness="0" Background="{StaticResource ControlSelection}" Margin="0,8,0,0" />
-                                    </StackPanel>
-                                </Border>
-                                <Grid Grid.Row="2">
-                                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-                                    <Border Background="{StaticResource AccentTint}" CornerRadius="5" Padding="8,5" HorizontalAlignment="Right" Margin="0,0,0,12">
-                                        <TextBlock Text="{Binding StateLabel}" FontSize="{StaticResource TextMetadata}" FontWeight="SemiBold" Foreground="{StaticResource Accent}" />
-                                    </Border>
-                                    <controls:SignalChart Grid.Row="1" Points="{Binding Points}" TimeAxisLabel="{Binding TimeAxisLabel}" ClipToBounds="True"
-                                                          AutomationProperties.Name="Histórico de RSSI em dBm" AutomationProperties.HelpText="Use o mouse ou as setas esquerda e direita para inspecionar as leituras. Home e End vão para a primeira e a última posição." />
-                                </Grid>
-                                <StackPanel Grid.Row="3" Margin="0,12,0,0">
-                                    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding ReadingsLabel}" FontSize="{StaticResource TextMetadata}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,10,0" />
-                                        <TextBlock Grid.Column="1" Text="{Binding RefreshSummary}" ToolTip="{Binding RefreshNotice}" Foreground="{StaticResource Muted}" FontSize="{StaticResource TextMetadata}" />
-                                    </Grid>
-                                    <Expander x:Name="SignalDetails" Header="Detalhes e diagnóstico" Margin="0,8,0,0">
-                                        <StackPanel Margin="0,8,0,0">
-                                            <TextBlock Text="{Binding ReadingStatus}" Style="{StaticResource Caption}" />
-                                            <TextBlock Text="{Binding Source}" Style="{StaticResource Caption}" Margin="0,4,0,0" />
-                                            <TextBlock Text="{Binding RefreshNotice}" Style="{StaticResource Caption}" Margin="0,4,0,0" />
-                                            <TextBlock Text="{Binding LatestIssues}" TextWrapping="Wrap" Foreground="{StaticResource ErrorInk}" Margin="0,4,0,0" Visibility="{Binding HasIssues, Converter={StaticResource BoolVisibility}}" />
-                                            <TextBlock Text="Use o mouse ou ← → para explorar o gráfico. Ausências e mudanças de contexto interrompem a linha. O RSSI depende do driver." Style="{StaticResource Caption}" FontSize="{StaticResource TextMetadata}" Margin="0,8,0,0" />
-                                        </StackPanel>
-                                    </Expander>
-                                </StackPanel>
-                            </Grid>
-                        </ScrollViewer>
-                    </TabItem>
-
-                    <TabItem Header="Resumo" Style="{StaticResource ResultTab}">
-                        <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
-                            <TextBlock Text="Resumo da coleta" FontSize="{StaticResource TextHeading}" FontWeight="SemiBold" />
-                            <TextBlock Text="{Binding Title}" Style="{StaticResource Caption}" Margin="0,4,0,16" />
-                            <UniformGrid Columns="2">
-                                <Border Style="{StaticResource Statistic}" Margin="0,0,8,8"><StackPanel><TextBlock Text="POSIÇÕES DESPACHADAS" Style="{StaticResource Eyebrow}" /><TextBlock Text="{Binding Positions}" FontSize="32" FontWeight="SemiBold" Margin="0,8,0,0" /></StackPanel></Border>
-                                <Border Style="{StaticResource Statistic}" Margin="8,0,0,8"><StackPanel><TextBlock Text="RESPOSTAS ICMP" Style="{StaticResource Eyebrow}" /><TextBlock Text="{Binding Icmp}" FontSize="{StaticResource TextHeading}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,8,0,0" /></StackPanel></Border>
-                                <Border Style="{StaticResource Statistic}" Margin="0,8,8,0"><StackPanel><TextBlock Text="LATÊNCIA · RTT EM SUCESSO" Style="{StaticResource Eyebrow}" /><TextBlock Text="{Binding Rtt}" FontSize="{StaticResource TextSection}" TextWrapping="Wrap" Margin="0,8,0,0" /></StackPanel></Border>
-                                <Border Style="{StaticResource Statistic}" Margin="8,8,0,0"><StackPanel><TextBlock Text="SINAL REGISTRADO" Style="{StaticResource Eyebrow}" /><TextBlock Text="{Binding Rssi}" FontSize="{StaticResource TextSection}" TextWrapping="Wrap" Margin="0,8,0,0" /></StackPanel></Border>
-                            </UniformGrid>
-                            <TextBlock Text="{Binding ScanNotice}" TextWrapping="Wrap" Foreground="{StaticResource WarningInk}" Margin="0,20,0,12" />
-                            <Border Background="{StaticResource SurfaceSubtle}" CornerRadius="{StaticResource ControlRadius}" Padding="12"><TextBlock Text="{Binding ContextNotice}" TextWrapping="Wrap" FontSize="{StaticResource TextSmall}" /></Border>
-                            <Expander Header="Disponibilidade e agenda" Margin="0,14,0,0"><StackPanel Margin="0,8,0,0">
-                                <TextBlock Text="{Binding Availability}" TextWrapping="Wrap" Margin="0,0,0,10" />
-                                <TextBlock Text="{Binding Schedule}" TextWrapping="Wrap" Margin="0,0,0,10" />
-                                <TextBlock Text="{Binding Sources}" TextWrapping="Wrap" />
-                            </StackPanel></Expander>
-                            <TextBlock Text="Estatísticas descritivas. Não representam um diagnóstico automático de cobertura, interferência ou saúde da rede." Style="{StaticResource Caption}" FontSize="{StaticResource TextMetadata}" Margin="0,12,0,0" />
-                        </StackPanel></ScrollViewer>
-                    </TabItem>
-                    <TabItem Header="Amostras" Style="{StaticResource ResultTab}">
-                        <Grid><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-                            <DockPanel Margin="0,0,0,14"><TextBlock Text="Selecione e copie com Ctrl+C" DockPanel.Dock="Right" Style="{StaticResource Caption}" FontSize="{StaticResource TextMetadata}" />
-                                <TextBlock Text="{Binding Summary.Positions, StringFormat={}{0} posições registradas}" FontSize="14" FontWeight="SemiBold" /></DockPanel>
-                            <DataGrid Grid.Row="1" ItemsSource="{Binding Samples}" FrozenColumnCount="3" ClipboardCopyMode="IncludeHeader" AutomationProperties.Name="Amostras da sessão">
-                                <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Posição" Binding="{Binding Position}" Width="75" ElementStyle="{StaticResource MetricCellText}" HeaderStyle="{StaticResource MetricColumnHeader}" />
-                                    <DataGridTextColumn Header="RSSI" Binding="{Binding Rssi}" Width="112" ElementStyle="{StaticResource MetricCellText}" HeaderStyle="{StaticResource MetricColumnHeader}" />
-                                    <DataGridTextColumn Header="RTT" Binding="{Binding Rtt}" Width="136" ElementStyle="{StaticResource MetricCellText}" HeaderStyle="{StaticResource MetricColumnHeader}" />
-                                    <DataGridTextColumn Header="Wi-Fi" Binding="{Binding Wifi}" Width="120" />
-                                    <DataGridTextColumn Header="ICMP" Binding="{Binding Icmp}" Width="120" />
-                                    <DataGridTextColumn Header="Agenda" Binding="{Binding Disposition}" Width="175" />
-                                    <DataGridTextColumn Header="Canal" Binding="{Binding Channel}" Width="85" ElementStyle="{StaticResource MetricCellText}" HeaderStyle="{StaticResource MetricColumnHeader}" />
-                                    <DataGridTextColumn Header="Frequência / fonte" Binding="{Binding CachedFrequency}" Width="250" />
-                                    <DataGridTextColumn Header="Fonte RSSI" Binding="{Binding RssiSource}" Width="155" />
-                                    <DataGridTextColumn Header="Ocorrências (código)" Binding="{Binding Occurrences}" Width="310" />
-                                </DataGrid.Columns>
-                            </DataGrid>
-                        </Grid>
-                    </TabItem>
-                    <TabItem Header="Contexto" Style="{StaticResource ResultTab}">
-                        <Grid><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-                            <TextBlock Text="{Binding ContextNotice}" TextWrapping="Wrap" Margin="0,0,0,16" />
-                            <DataGrid Grid.Row="1" ItemsSource="{Binding Context}" ClipboardCopyMode="IncludeHeader"><DataGrid.Columns>
-                                <DataGridTextColumn Header="Campo" Binding="{Binding Field}" Width="200" />
-                                <DataGridTextColumn Header="Contexto registrado" Binding="{Binding State}" Width="*" />
-                            </DataGrid.Columns></DataGrid>
-                        </Grid>
-                    </TabItem>
-                    <TabItem Header="Ocorrências" Style="{StaticResource ResultTab}">
-                        <Grid><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-                            <TextBlock Text="{Binding OccurrenceNotice}" TextWrapping="Wrap" Margin="0,0,0,16" />
-                            <DataGrid Grid.Row="1" ItemsSource="{Binding Occurrences}" ClipboardCopyMode="IncludeHeader"><DataGrid.Columns>
-                                <DataGridTextColumn Header="Tipo" Binding="{Binding Kind}" Width="*" />
-                                <DataGridTextColumn Header="Código nativo" Binding="{Binding Code}" Width="135" />
-                                <DataGridTextColumn Header="Posições" Binding="{Binding Positions}" Width="95" />
-                            </DataGrid.Columns></DataGrid>
-                        </Grid>
-                    </TabItem>
-                </TabControl>
-            </Border>
-        </Grid>
-        <Grid Grid.Row="3" Margin="0,12,0,0">
-            <TextBlock Text="Windows · dados locais · sem telemetria" Style="{StaticResource Caption}" FontSize="{StaticResource TextMetadata}" HorizontalAlignment="Right" />
-            <TextBlock Text="{Binding SavedFileName, StringFormat=Arquivo: {0}}" ToolTip="{Binding SavedPath}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Metadata}" FontSize="{StaticResource TextMetadata}" Margin="0,0,280,0"
-                       Visibility="{Binding HasSavedPath, Converter={StaticResource BoolVisibility}}" />
-        </Grid>
+                        <TextBlock Text="{Binding Variation}" Style="{StaticResource Caption}" Margin="0,4,0,0" />
+                      </StackPanel>
+                      <StackPanel Width="240" Margin="0,16,20,0">
+                        <TextBlock Text="Escala de RSSI · dBm" Style="{StaticResource Caption}" />
+                        <controls:RssiRuler Value="{Binding CurrentRssiDbm, Mode=OneWay}" Height="52" Margin="0,10,0,0" />
+                        <TextBlock Text="Faixas de intensidade · referência visual" Style="{StaticResource Caption}" FontSize="10" />
+                      </StackPanel>
+                      <StackPanel Width="240" Margin="0,16,0,0">
+                        <TextBlock Text="Observado nesta janela" Style="{StaticResource Caption}" Margin="0,0,0,12" />
+                        <UniformGrid Columns="3">
+                          <StackPanel>
+                            <TextBlock Text="Mínimo" Style="{StaticResource Caption}" FontSize="10" />
+                            <TextBlock Text="{Binding Minimum}" Style="{StaticResource Measurement}" FontSize="14" Margin="0,6,0,0" />
+                          </StackPanel>
+                          <StackPanel>
+                            <TextBlock Text="Média" Style="{StaticResource Caption}" FontSize="10" />
+                            <TextBlock Text="{Binding Mean}" Style="{StaticResource Measurement}" FontSize="14" Margin="0,6,0,0" />
+                          </StackPanel>
+                          <StackPanel>
+                            <TextBlock Text="Máximo" Style="{StaticResource Caption}" FontSize="10" />
+                            <TextBlock Text="{Binding Maximum}" Style="{StaticResource Measurement}" FontSize="14" Margin="0,6,0,0" />
+                          </StackPanel>
+                        </UniformGrid>
+                      </StackPanel>
+                    </WrapPanel>
+                  </StackPanel>
+                </Border>
+                <Border Grid.Row="1" Background="{StaticResource AccentTint}" CornerRadius="8" Padding="12" Margin="0,0,0,12" Visibility="{Binding IsCollecting, Converter={StaticResource BoolVisibility}}">
+                  <StackPanel>
+                    <TextBlock Text="{Binding ProgressLabel}" FontSize="12" />
+                    <ProgressBar Value="{Binding ProgressValue, Mode=OneWay}" Maximum="100" Height="4" Margin="0,8,0,0" />
+                  </StackPanel>
+                </Border>
+                <Border Grid.Row="2" Style="{StaticResource Card}" Padding="16">
+                  <Grid>
+                    <Grid.RowDefinitions>
+                      <RowDefinition Height="Auto" />
+                      <RowDefinition Height="*" />
+                      <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Margin="0,0,0,8">
+                      <WrapPanel DockPanel.Dock="Right" Margin="12,0,0,0">
+                        <CheckBox Content="Escala ajustada" Style="{StaticResource ViewOption}" IsChecked="{Binding UseAdjustedScale, ElementName=SignalPlot}" ToolTip="Ajusta o eixo vertical às leituras disponíveis" Margin="0,0,8,0" />
+                        <CheckBox Content="Congelar gráfico" Style="{StaticResource ViewOption}" IsChecked="{Binding IsDisplayPaused, ElementName=SignalPlot}" ToolTip="Congela somente o gráfico; o monitor e a gravação continuam" />
+                      </WrapPanel>
+                      <StackPanel>
+                        <TextBlock Text="Sinal ao longo do tempo" FontSize="16" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding TimeAxisLabel}" Style="{StaticResource Caption}" Margin="0,4,0,0" />
+                      </StackPanel>
+                    </DockPanel>
+                    <controls:SignalChart x:Name="SignalPlot" Grid.Row="1" Points="{Binding Points}" TimeAxisLabel="{Binding TimeAxisLabel}" HistoryRevision="{Binding HistoryRevision}" ClipToBounds="True" AutomationProperties.Name="Histórico de RSSI em dBm" AutomationProperties.HelpText="Use o mouse ou as setas para inspecionar. Home e End vão para a primeira e a última leitura." />
+                    <Grid Grid.Row="2" Margin="0,8,0,0">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                      </Grid.ColumnDefinitions>
+                      <StackPanel>
+                        <TextBlock Text="{Binding ReadingsLabel}" Style="{StaticResource Caption}" FontSize="11" />
+                        <TextBlock Text="Visualização pausada · as leituras continuam" Foreground="{StaticResource WarningInk}" FontSize="11" Margin="0,4,0,0" Visibility="{Binding IsDisplayPaused, ElementName=SignalPlot, Converter={StaticResource BoolVisibility}}" />
+                      </StackPanel>
+                      <TextBlock Grid.Column="1" Text="{Binding RefreshSummary}" Style="{StaticResource Caption}" FontSize="11" ToolTip="{Binding RefreshNotice}" />
+                    </Grid>
+                  </Grid>
+                </Border>
+                <Border Grid.Row="3" Style="{StaticResource Card}" Padding="16,0" Margin="0,16,0,0">
+                  <Expander x:Name="SignalDetails" Header="Detalhes e diagnóstico">
+                    <StackPanel Margin="0,4,0,12">
+                      <TextBlock Text="{Binding ReadingStatus}" Style="{StaticResource Caption}" />
+                      <TextBlock Text="{Binding Source}" Style="{StaticResource Caption}" Margin="0,4,0,0" />
+                      <TextBlock Text="{Binding RefreshNotice}" Style="{StaticResource Caption}" Margin="0,4,0,0" />
+                      <TextBlock Text="{Binding LatestIssues}" Foreground="{StaticResource ErrorInk}" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="{Binding HasIssues, Converter={StaticResource BoolVisibility}}" />
+                      <TextBlock Text="Ausências e mudanças de contexto interrompem a linha. O RSSI depende do driver." Style="{StaticResource Caption}" Margin="0,6,0,0" />
+                    </StackPanel>
+                  </Expander>
+                </Border>
+              </Grid>
+            </ScrollViewer>
+          </TabItem>
+          <TabItem Header="Resumo" Style="{StaticResource ResultTab}">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+              <StackPanel>
+                <TextBlock Text="Resumo da coleta" FontSize="{StaticResource TextHeading}" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding Title}" Style="{StaticResource Caption}" Margin="0,4,0,16" />
+                <UniformGrid Columns="2">
+                  <Border Style="{StaticResource Statistic}" Margin="0,0,8,8">
+                    <StackPanel>
+                      <TextBlock Text="POSIÇÕES DESPACHADAS" Style="{StaticResource Eyebrow}" />
+                      <TextBlock Text="{Binding Positions}" FontSize="32" FontWeight="SemiBold" Margin="0,8,0,0" />
+                    </StackPanel>
+                  </Border>
+                  <Border Style="{StaticResource Statistic}" Margin="8,0,0,8">
+                    <StackPanel>
+                      <TextBlock Text="RESPOSTAS ICMP" Style="{StaticResource Eyebrow}" />
+                      <TextBlock Text="{Binding Icmp}" FontSize="{StaticResource TextHeading}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,8,0,0" />
+                    </StackPanel>
+                  </Border>
+                  <Border Style="{StaticResource Statistic}" Margin="0,8,8,0">
+                    <StackPanel>
+                      <TextBlock Text="LATÊNCIA · RTT EM SUCESSO" Style="{StaticResource Eyebrow}" />
+                      <TextBlock Text="{Binding Rtt}" FontSize="{StaticResource TextSection}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                    </StackPanel>
+                  </Border>
+                  <Border Style="{StaticResource Statistic}" Margin="8,8,0,0">
+                    <StackPanel>
+                      <TextBlock Text="SINAL REGISTRADO" Style="{StaticResource Eyebrow}" />
+                      <TextBlock Text="{Binding Rssi}" FontSize="{StaticResource TextSection}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                    </StackPanel>
+                  </Border>
+                </UniformGrid>
+                <TextBlock Text="{Binding ScanNotice}" TextWrapping="Wrap" Foreground="{StaticResource WarningInk}" Margin="0,20,0,12" />
+                <Border Background="{StaticResource SurfaceSubtle}" CornerRadius="{StaticResource ControlRadius}" Padding="12">
+                  <TextBlock Text="{Binding ContextNotice}" TextWrapping="Wrap" FontSize="{StaticResource TextSmall}" />
+                </Border>
+                <Expander Header="Disponibilidade e agenda" Margin="0,14,0,0">
+                  <StackPanel Margin="0,8,0,0">
+                    <TextBlock Text="{Binding Availability}" TextWrapping="Wrap" Margin="0,0,0,10" />
+                    <TextBlock Text="{Binding Schedule}" TextWrapping="Wrap" Margin="0,0,0,10" />
+                    <TextBlock Text="{Binding Sources}" TextWrapping="Wrap" />
+                  </StackPanel>
+                </Expander>
+                <TextBlock Text="Estatísticas descritivas. Não representam um diagnóstico automático de cobertura, interferência ou saúde da rede." Style="{StaticResource Caption}" FontSize="{StaticResource TextMetadata}" Margin="0,12,0,0" />
+              </StackPanel>
+            </ScrollViewer>
+          </TabItem>
+          <TabItem Header="Amostras" Style="{StaticResource ResultTab}">
+            <Grid>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+              </Grid.RowDefinitions>
+              <DockPanel Margin="0,0,0,14">
+                <TextBlock Text="Selecione e copie com Ctrl+C" DockPanel.Dock="Right" Style="{StaticResource Caption}" FontSize="{StaticResource TextMetadata}" />
+                <TextBlock Text="{Binding Summary.Positions, StringFormat={}{0} posições registradas}" FontSize="14" FontWeight="SemiBold" />
+              </DockPanel>
+              <DataGrid Grid.Row="1" ItemsSource="{Binding Samples}" FrozenColumnCount="3" ClipboardCopyMode="IncludeHeader" AutomationProperties.Name="Amostras da sessão">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="Posição" Binding="{Binding Position}" Width="75" ElementStyle="{StaticResource MetricCellText}" HeaderStyle="{StaticResource MetricColumnHeader}" />
+                  <DataGridTextColumn Header="RSSI" Binding="{Binding Rssi}" Width="112" ElementStyle="{StaticResource MetricCellText}" HeaderStyle="{StaticResource MetricColumnHeader}" />
+                  <DataGridTextColumn Header="RTT" Binding="{Binding Rtt}" Width="136" ElementStyle="{StaticResource MetricCellText}" HeaderStyle="{StaticResource MetricColumnHeader}" />
+                  <DataGridTextColumn Header="Wi-Fi" Binding="{Binding Wifi}" Width="120" />
+                  <DataGridTextColumn Header="ICMP" Binding="{Binding Icmp}" Width="120" />
+                  <DataGridTextColumn Header="Agenda" Binding="{Binding Disposition}" Width="175" />
+                  <DataGridTextColumn Header="Canal" Binding="{Binding Channel}" Width="85" ElementStyle="{StaticResource MetricCellText}" HeaderStyle="{StaticResource MetricColumnHeader}" />
+                  <DataGridTextColumn Header="Frequência / fonte" Binding="{Binding CachedFrequency}" Width="250" />
+                  <DataGridTextColumn Header="Fonte RSSI" Binding="{Binding RssiSource}" Width="155" />
+                  <DataGridTextColumn Header="Ocorrências (código)" Binding="{Binding Occurrences}" Width="310" />
+                </DataGrid.Columns>
+              </DataGrid>
+            </Grid>
+          </TabItem>
+          <TabItem Header="Contexto" Style="{StaticResource ResultTab}">
+            <Grid>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+              </Grid.RowDefinitions>
+              <TextBlock Text="{Binding ContextNotice}" TextWrapping="Wrap" Margin="0,0,0,16" />
+              <DataGrid Grid.Row="1" ItemsSource="{Binding Context}" ClipboardCopyMode="IncludeHeader">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="Campo" Binding="{Binding Field}" Width="200" MinWidth="200" />
+                  <DataGridTextColumn Header="Contexto registrado" Binding="{Binding State}" Width="*" MinWidth="300" />
+                </DataGrid.Columns>
+              </DataGrid>
+            </Grid>
+          </TabItem>
+          <TabItem Header="Ocorrências" Style="{StaticResource ResultTab}">
+            <Grid>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+              </Grid.RowDefinitions>
+              <TextBlock Text="{Binding OccurrenceNotice}" TextWrapping="Wrap" Margin="0,0,0,16" />
+              <DataGrid Grid.Row="1" ItemsSource="{Binding Occurrences}" ClipboardCopyMode="IncludeHeader">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="Tipo" Binding="{Binding Kind}" Width="*" MinWidth="220" />
+                  <DataGridTextColumn Header="Código nativo" Binding="{Binding Code}" Width="135" MinWidth="135" />
+                  <DataGridTextColumn Header="Posições" Binding="{Binding Positions}" Width="95" MinWidth="95" />
+                </DataGrid.Columns>
+              </DataGrid>
+            </Grid>
+          </TabItem>
+        </TabControl>
+      </Grid>
     </Grid>
+    <Border Grid.Row="2" Background="{StaticResource ShellSurface}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="24,5">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <TextBlock Text="Windows · dados locais · sem telemetria" Style="{StaticResource Caption}" FontSize="11" />
+        <TextBlock Grid.Column="1" Text="{Binding SavedFileName, StringFormat=Arquivo: {0}}" ToolTip="{Binding SavedPath}" Foreground="{StaticResource Metadata}" FontSize="11" Visibility="{Binding HasSavedPath, Converter={StaticResource BoolVisibility}}" />
+      </Grid>
+    </Border>
+  </Grid>
 </Window>

@@ -24,9 +24,6 @@ public sealed class ProbeViewModel : ObservableObject
     private ProbeOperation operation;
     private string status = "Atualize as interfaces para começar, ou abra um JSON salvo.";
     private string error = "";
-    private string targetText = "";
-    private bool targetEdited;
-    private bool targetFromGateway;
     private string outputFolder;
     private string savedPath = "";
     private WifiInterfaceInfo? selectedInterface;
@@ -65,7 +62,6 @@ public sealed class ProbeViewModel : ObservableObject
         StartCommand = new(StartAsync, ShowError, () => CanReplaceSession && SelectedInterface?.State == WifiConnectionState.Connected &&
             !string.IsNullOrWhiteSpace(TargetText) && !HasTargetError);
         OpenCommand = new(() => { var path = dialogs.ChooseSessionFile(); return path is null ? Task.CompletedTask : OpenAsync(path); }, ShowError, () => CanReplaceSession);
-        ChooseFolderCommand = new(() => { OutputFolder = dialogs.ChooseOutputFolder(OutputFolder) ?? OutputFolder; return Task.CompletedTask; }, ShowError, () => CanEditFolder);
         CancelCommand = new(() => { Cancel(); return Task.CompletedTask; }, ShowError, () => Operation == ProbeOperation.Collecting && !closing);
         RetrySaveCommand = new(RetrySaveAsync, ShowError, () => !IsBusy && HasPendingSave && !closing);
         DiscardCommand = new(() =>
@@ -90,7 +86,6 @@ public sealed class ProbeViewModel : ObservableObject
     public AsyncCommand MonitorCommand { get; }
     public AsyncCommand StartCommand { get; }
     public AsyncCommand OpenCommand { get; }
-    public AsyncCommand ChooseFolderCommand { get; }
     public AsyncCommand CancelCommand { get; }
     public AsyncCommand RetrySaveCommand { get; }
     public AsyncCommand DiscardCommand { get; }
@@ -136,7 +131,6 @@ public sealed class ProbeViewModel : ObservableObject
     public bool IsBusy => Operation != ProbeOperation.Idle;
     public bool HasPendingSave => pendingSession is not null;
     public bool CanReplaceSession => !IsBusy && !HasPendingSave && !closing;
-    public bool CanEditFolder => !IsBusy && !closing;
     public string Status { get => status; private set => Set(ref status, value); }
     public string Error
     {
@@ -148,35 +142,24 @@ public sealed class ProbeViewModel : ObservableObject
             Notify(nameof(ActivityDescription));
         }
     }
-    public string TargetText
-    {
-        get => targetText;
-        set
-        {
-            if (!Set(ref targetText, value)) return;
-            targetEdited = true;
-            targetFromGateway = false;
-            Notify(nameof(TargetHint));
-            Notify(nameof(TargetError)); Notify(nameof(HasTargetError));
-            StartCommand.NotifyCanExecuteChanged();
-        }
-    }
-    public string TargetHint => targetFromGateway ? "Gateway sugerido para esta conexão. Você pode alterar." :
-        "Use o gateway ou outro IPv4 autorizado.";
+    public string TargetText => SelectedInterface is { State: WifiConnectionState.Connected } ? SelectedInterface.Ipv4Gateway ?? "" : "";
+    public string GatewayLabel => string.IsNullOrEmpty(TargetText) ? "Não disponível" : TargetText;
+    public string TargetHint => "Gateway IPv4 da interface Wi-Fi, conforme a configuração do Windows.";
     public string TargetError
     {
         get
         {
-            if (!targetEdited) return "";
+            if (SelectedInterface?.State != WifiConnectionState.Connected) return "";
             var text = TargetText.Trim();
+            if (string.IsNullOrEmpty(text)) return "Nenhum gateway IPv4 único disponível. Confira a conexão e atualize as interfaces (F5).";
             if (!IPAddress.TryParse(text, out var address) || address.ToString() != text)
-                return "Informe um IPv4 completo, por exemplo 192.168.1.1.";
+                return "O gateway informado pelo Windows não é um IPv4 válido. Atualize as interfaces (F5).";
             try { ProbeOptions.ValidateTarget(address); return ""; }
-            catch (ArgumentException) { return "Use um IPv4 unicast, sem loopback, multicast, broadcast ou endereço zero."; }
+            catch (ArgumentException) { return "O gateway não é um destino IPv4 unicast válido. Confira a configuração do Wi-Fi."; }
         }
     }
     public bool HasTargetError => !string.IsNullOrEmpty(TargetError);
-    public string OutputFolder { get => outputFolder; set => Set(ref outputFolder, value); }
+    public string OutputFolder { get => outputFolder; private set => Set(ref outputFolder, value); }
     public string SavedPath { get => savedPath; private set { Set(ref savedPath, value); Notify(nameof(HasSavedPath)); Notify(nameof(SavedFileName)); } }
     public string SavedFileName => Path.GetFileName(SavedPath);
     public WifiInterfaceInfo? SelectedInterface
@@ -186,13 +169,8 @@ public sealed class ProbeViewModel : ObservableObject
         {
             if (!Set(ref selectedInterface, value)) return;
             ClearConnectedNetwork();
-            if (!targetEdited)
-            {
-                targetFromGateway = value is { State: WifiConnectionState.Connected, Ipv4Gateway: not null };
-                Set(ref targetText, targetFromGateway ? value!.Ipv4Gateway! : "", nameof(TargetText));
-                Notify(nameof(TargetHint));
-                Notify(nameof(TargetError)); Notify(nameof(HasTargetError));
-            }
+            Notify(nameof(TargetText)); Notify(nameof(GatewayLabel)); Notify(nameof(TargetHint));
+            Notify(nameof(TargetError)); Notify(nameof(HasTargetError));
             StartCommand.NotifyCanExecuteChanged();
             MonitorCommand.NotifyCanExecuteChanged();
             RestartMonitoring();
@@ -216,7 +194,7 @@ public sealed class ProbeViewModel : ObservableObject
             Status = connected.Length switch
             {
                 0 => "Nenhuma interface Wi-Fi conectada. Conecte pelo Windows e atualize a lista.",
-                1 => "Interface conectada selecionada. Confira o destino IPv4 e a pasta antes de iniciar.",
+                1 => "Interface conectada selecionada. O teste usará o gateway do Wi-Fi; a pasta será escolhida ao terminar.",
                 _ => "Selecione explicitamente uma das interfaces Wi-Fi conectadas."
             };
         });
@@ -230,20 +208,26 @@ public sealed class ProbeViewModel : ObservableObject
             var selected = SelectedInterface;
             if (selected is null || selected.State != WifiConnectionState.Connected || selected.Id == Guid.Empty)
                 throw new ArgumentException("Selecione uma interface Wi-Fi conectada.");
+            // Reconsultar a configuração antes do teste evita usar o gateway de uma conexão anterior.
+            Interfaces = await wifi.ListInterfacesAsync(token);
+            SelectedInterface = Interfaces.SingleOrDefault(i => i.Id == selected.Id);
+            selected = SelectedInterface;
+            if (selected?.State != WifiConnectionState.Connected)
+                throw new ArgumentException("A interface Wi-Fi não está mais conectada. Atualize as interfaces (F5).");
+            if (HasTargetError) throw new ArgumentException(TargetError);
             var text = TargetText.Trim();
             if (!IPAddress.TryParse(text, out var target) || target.ToString() != text)
                 throw new ArgumentException("Informe um IPv4 decimal completo, sem DNS, abreviações ou formato octal.");
             var options = new ProbeOptions(target, selected.Id, selected.Description);
             try { options.Validate(); }
             catch (ArgumentException) { throw new ArgumentException("Use um IPv4 unicast; loopback, multicast, broadcast e endereço zero não são aceitos."); }
-            ValidateOutputFolder();
             monitoringRequested = false;
             Result = null;
             SavedPath = "";
             SelectedTabIndex = 1;
             Signal.Begin();
             Status = signalRefresher is null ?
-                "Medindo por 60 segundos. O sinal em dBm é atualizado a cada leitura concluída; cancelar salva a sessão parcial." :
+                "Medindo por 60 segundos. O sinal em dBm é atualizado a cada leitura concluída; cancelar permite escolher onde salvar a sessão parcial." :
                 "Medindo por 60 segundos com varredura Wi-Fi a cada 5 s. A varredura pode aumentar o RTT; isso será registrado no JSON.";
             var updates = Channel.CreateUnbounded<ProbeSample>(new UnboundedChannelOptions
             {
@@ -437,7 +421,7 @@ public sealed class ProbeViewModel : ObservableObject
     {
         if (Operation != ProbeOperation.Collecting) return;
         Operation = ProbeOperation.Cancelling;
-        Status = "Cancelamento solicitado. Aguardando operações pendentes para salvar a sessão parcial…";
+        Status = "Cancelamento solicitado. Aguardando operações pendentes para escolher onde salvar a sessão parcial…";
         operationCancellation?.Cancel();
     }
 
@@ -453,7 +437,7 @@ public sealed class ProbeViewModel : ObservableObject
         await monitoringTask;
         if (!HasPendingSave) return true;
         closing = false;
-        Status = "A janela permanece aberta: há uma sessão não salva. Escolha uma pasta e tente salvar novamente, ou descarte explicitamente.";
+        Status = "A janela permanece aberta: há uma sessão não salva. Escolha onde salvar ou descarte explicitamente.";
         RefreshState();
         return false;
     }
@@ -494,9 +478,19 @@ public sealed class ProbeViewModel : ObservableObject
     {
         var session = pendingSession ?? throw new InvalidOperationException("Não há sessão pendente.");
         Operation = ProbeOperation.Saving;
-        Status = "Salvando o JSON local. Aguarde antes de fechar…";
-        var folder = ValidateOutputFolder();
+        Status = "Coleta encerrada. Escolha uma pasta para salvar o resultado em JSON.";
+        var chosenFolder = dialogs.ChooseOutputFolder(OutputFolder);
+        if (chosenFolder is null)
+        {
+            Status = "Resultado não salvo. Os dados continuam em memória; use Escolher onde salvar para continuar.";
+            RefreshState();
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(chosenFolder)) throw new ArgumentException("Escolha uma pasta local de resultados.");
+        var folder = Path.GetFullPath(chosenFolder);
+        OutputFolder = folder;
         var path = Path.Combine(folder, $"sinalmap-{session.StartedAt.Utc:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.json");
+        Status = "Salvando o JSON local. Aguarde antes de fechar…";
         // A persistência é independente do cancelamento da aquisição e não sobrescreve arquivos.
         await Task.Run(() => store.SaveAsync(session, path, CancellationToken.None));
         pendingSession = null;
@@ -504,12 +498,6 @@ public sealed class ProbeViewModel : ObservableObject
         SessionSaved?.Invoke(session, path);
         Status = session.Cancelled ? "Sessão parcial salva após cancelamento." : "Coleta concluída e salva. Examine as métricas e ocorrências abaixo.";
         RefreshState();
-    }
-
-    private string ValidateOutputFolder()
-    {
-        if (string.IsNullOrWhiteSpace(OutputFolder)) throw new ArgumentException("Informe uma pasta local de resultados.");
-        return Path.GetFullPath(OutputFolder);
     }
 
     private void ShowError(Exception ex)
@@ -528,14 +516,14 @@ public sealed class ProbeViewModel : ObservableObject
 
     private void RefreshState()
     {
-        Notify(nameof(IsBusy)); Notify(nameof(HasPendingSave)); Notify(nameof(CanReplaceSession)); Notify(nameof(CanEditFolder));
+        Notify(nameof(IsBusy)); Notify(nameof(HasPendingSave)); Notify(nameof(CanReplaceSession));
         Notify(nameof(OperationLabel));
         Notify(nameof(IsMonitoring)); Notify(nameof(ActivityTitle)); Notify(nameof(ShowOperationNotice));
         Notify(nameof(ActivityDescription));
         Notify(nameof(ConnectedNetworkName));
         RefreshCommand?.NotifyCanExecuteChanged(); StartCommand?.NotifyCanExecuteChanged(); OpenCommand?.NotifyCanExecuteChanged();
         MonitorCommand?.NotifyCanExecuteChanged();
-        ChooseFolderCommand?.NotifyCanExecuteChanged(); CancelCommand?.NotifyCanExecuteChanged(); RetrySaveCommand?.NotifyCanExecuteChanged();
+        CancelCommand?.NotifyCanExecuteChanged(); RetrySaveCommand?.NotifyCanExecuteChanged();
         DiscardCommand?.NotifyCanExecuteChanged();
     }
 

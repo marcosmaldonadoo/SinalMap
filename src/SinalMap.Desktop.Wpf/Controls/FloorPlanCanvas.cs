@@ -252,9 +252,9 @@ public sealed class FloorPlanCanvas : FrameworkElement
 
     private Brush FeedbackTextBrush(PlanPointFeedback feedback, Brush background)
     {
-        var ink = ThemeBrush("Ink");
-        if (IsNeutral(feedback) || feedback.Band is SignalVisualBand.Strong or SignalVisualBand.Good or SignalVisualBand.Moderate) return ink;
-        var light = ThemeBrush("Surface");
+        if (IsNeutral(feedback)) return ThemeBrush("Ink");
+        var ink = ThemeBrush("OnSignalDark");
+        var light = ThemeBrush("OnSignalLight");
         if (background is not SolidColorBrush fill || ink is not SolidColorBrush dark || light is not SolidColorBrush pale) return ink;
         return Contrast(fill.Color, pale.Color) > Contrast(fill.Color, dark.Color) ? light : ink;
 

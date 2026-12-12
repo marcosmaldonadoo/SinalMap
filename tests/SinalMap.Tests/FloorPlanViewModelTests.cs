@@ -8,6 +8,30 @@ namespace SinalMap.Tests;
 public sealed class FloorPlanViewModelTests
 {
     [Fact]
+    public async Task Cancelled_result_folder_keeps_the_original_point_until_a_successful_save()
+    {
+        var h = new Harness();
+        await ConfigurePlanAsync(h, prepareProbe: true);
+        var point = h.Model.SelectedPointId;
+        h.ProbeDialogs.CancelSave = true;
+        await h.Model.MeasureAsync();
+        Assert.True(h.Probe.HasPendingSave);
+        Assert.Empty(h.Sessions.Saved);
+        Assert.False(Assert.Single(h.Model.PointFeedback).HasMeasurement);
+        Assert.False(await h.Model.CanCloseAsync());
+        h.ProbeDialogs.CancelSave = false;
+        await h.Model.RetrySessionSaveAsync();
+        Assert.Single(h.Sessions.Saved);
+        var measured = Assert.Single(h.Model.PointFeedback);
+        Assert.True(measured.HasMeasurement);
+        Assert.Equal(point, h.Model.SelectedPointId);
+        Assert.False(h.Model.IsDirty);
+        Assert.True(await h.Model.CanCloseAsync());
+        await h.Model.RetrySessionSaveAsync();
+        Assert.Single(h.Sessions.Saved);
+    }
+
+    [Fact]
     public async Task Point_feedback_updates_after_collection_and_is_restored_when_reopening_the_project()
     {
         var h = new Harness();
@@ -40,7 +64,7 @@ public sealed class FloorPlanViewModelTests
         h.Model.Place(new(.4, .5));
         Assert.True(await h.Model.SaveAsync());
         var feedback = h.Model.PointFeedback;
-        h.Probe.TargetText = "192.0.2.2";
+        h.Probe.SelectedInterface = h.Probe.SelectedInterface! with { Ipv4Gateway = "192.0.2.2" };
         h.Model.SelectedPointId = h.Model.Points[0].Id;
         h.Model.CancelPlacement();
         Assert.Same(feedback, h.Model.PointFeedback);
@@ -608,7 +632,7 @@ public sealed class FloorPlanViewModelTests
         Assert.Empty(h.Model.VisiblePointFeedback);
         Assert.False(h.Model.NextUnmeasuredCommand.CanExecute(null));
         var list = h.Model.VisiblePointFeedback;
-        h.Probe.TargetText = "192.0.2.2";
+        h.Probe.SelectedInterface = h.Probe.SelectedInterface! with { Ipv4Gateway = "192.0.2.2" };
         Assert.Same(list, h.Model.VisiblePointFeedback);
         await h.Model.ClearPointFiltersCommand.ExecuteAsync();
         Assert.Single(h.Model.VisiblePointFeedback);
@@ -666,6 +690,7 @@ public sealed class FloorPlanViewModelTests
         public ProjectStore Projects { get; } = new();
         public Dialogs Dialogs { get; } = new();
         public Images Images { get; } = new();
+        public ProbeDialogs ProbeDialogs { get; } = new();
         public ProbeViewModel Probe { get; }
         public FloorPlanViewModel Model { get; }
         public Harness()
@@ -674,9 +699,8 @@ public sealed class FloorPlanViewModelTests
             Wifi = new(clock);
             Wifi.OnRead = (_, id, _) => Task.FromResult(TestData.Wifi(clock, id) with { RssiSource = "WlanQueryInterface:rssi" });
             Icmp = new(clock);
-            Probe = new(Wifi, Icmp, clock, Sessions, (_, _) => TestData.Session(), new ProbeDialogs(),
+            Probe = new(Wifi, Icmp, clock, Sessions, (_, _) => TestData.Session(), ProbeDialogs,
                 Path.Combine(Path.GetTempPath(), "sinalmap-plan-simulated"));
-            Probe.TargetText = "192.0.2.1";
             Model = new(Probe, Projects, Dialogs, Images);
         }
     }
@@ -750,7 +774,8 @@ public sealed class FloorPlanViewModelTests
 
     private sealed class ProbeDialogs : IProbeDialogs
     {
-        public string? ChooseOutputFolder(string currentFolder) => null;
+        public bool CancelSave { get; set; }
+        public string? ChooseOutputFolder(string currentFolder) => CancelSave ? null : currentFolder;
         public string? ChooseSessionFile() => null;
         public bool ConfirmDiscard() => false;
     }

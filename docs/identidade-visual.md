@@ -14,7 +14,7 @@ Os PNGs foram preparados a partir da arte fornecida com a ferramenta de imagem, 
 
 O cabeçalho principal usa símbolo e logotipo, com proporções preservadas e escala de imagem de alta qualidade. O projeto WPF define `ApplicationIcon` para incorporar o ICO como recurso Win32 do executável. As janelas principal e da planta também definem `Window.Icon`, usando o recurso empacotado na aplicação. A distribuição portátil inclui esses recursos no próprio executável.
 
-A paleta é centralizada em `src/SinalMap.Desktop.Wpf/Themes/MeasurementTokens.xaml`:
+A paleta é centralizada em `src/SinalMap.Desktop.Wpf/Themes/MeasurementTokens.xaml`. A tabela abaixo registra a publicação clara da v1.2.2; a revisão seguinte usa o [tema escuro compartilhado](tema-escuro.md).
 
 | Uso | Cor |
 |---|---|

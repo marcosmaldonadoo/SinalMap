@@ -27,8 +27,9 @@ internal sealed class FakeWifi(ManualClock clock) : IWifiMonitor
 {
     public Func<int, Guid, CancellationToken, Task<WifiSnapshot>>? OnRead { get; set; }
     public int Calls { get; private set; }
+    public string? Gateway { get; set; } = "192.0.2.1";
     public Task<IReadOnlyList<WifiInterfaceInfo>> ListInterfacesAsync(CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyList<WifiInterfaceInfo>>([new(TestData.InterfaceId, "simulated adapter", WifiConnectionState.Connected)]);
+        Task.FromResult<IReadOnlyList<WifiInterfaceInfo>>([new(TestData.InterfaceId, "simulated adapter", WifiConnectionState.Connected) { Ipv4Gateway = Gateway }]);
 
     public Task<WifiSnapshot> ReadAsync(Guid interfaceId, CancellationToken cancellationToken)
     {

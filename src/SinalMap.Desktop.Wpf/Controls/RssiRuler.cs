@@ -28,7 +28,14 @@ public sealed class RssiRuler : FrameworkElement
         const double inset = 14;
         const double railY = 14;
         var line = new Pen(ThemeBrush("ControlBorder"), 1);
-        dc.DrawLine(line, new Point(inset, railY), new Point(ActualWidth - inset, railY));
+        dc.DrawRoundedRectangle(ThemeBrush("ControlSurface"), null, new Rect(inset, railY - 4, ActualWidth - 2 * inset, 8), 4, 4);
+        foreach (var band in new[] { (min, -80d, "SignalVeryWeak"), (-80d, -70d, "SignalWeak"), (-70d, -60d, "SignalModerate"), (-60d, -50d, "ScopeTrace"), (-50d, max, "SignalStrong") })
+        {
+            var left = X(Math.Max(min, band.Item1)); var right = X(Math.Min(max, band.Item2));
+            if (right <= left) continue;
+            var brush = ThemeBrush(band.Item3).Clone(); brush.Opacity = .65;
+            dc.DrawRectangle(brush, null, new Rect(left, railY - 4, right - left, 8));
+        }
         for (var i = 0; i <= 4; i++)
         {
             var value = min + (max - min) * i / 4;
@@ -51,7 +58,7 @@ public sealed class RssiRuler : FrameworkElement
             }
             marker.Freeze();
             dc.DrawGeometry(ThemeBrush("Accent"), null, marker);
-            dc.DrawLine(new Pen(ThemeBrush("Accent"), 2), new Point(x, 10), new Point(x, railY + 5));
+            dc.DrawRoundedRectangle(ThemeBrush("OnAccent"), new Pen(ThemeBrush("ScopeSurface"), 2), new Rect(x - 2.5, railY - 9, 5, 18), 2, 2);
         }
         double X(double value) => inset + (value - min) / (max - min) * (ActualWidth - 2 * inset);
         Brush ThemeBrush(string key) => (Brush)FindResource(key);

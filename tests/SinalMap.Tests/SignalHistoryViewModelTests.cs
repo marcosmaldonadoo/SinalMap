@@ -10,6 +10,30 @@ namespace SinalMap.Tests;
 public sealed class SignalHistoryViewModelTests
 {
     [Fact]
+    public void Window_statistics_ignore_missing_RSSI_and_leave_an_empty_window_unavailable()
+    {
+        var model = new SignalHistoryViewModel(); var clock = new ManualClock();
+        model.BeginPreview(); Assert.Equal("—", model.Mean);
+        var wifi = TestData.Wifi(clock) with { RssiSource = "WlanQueryInterface:rssi", RssiDbm = -52 };
+        model.AcceptPreview(wifi, TimeSpan.Zero);
+        Assert.Equal("-52,0 dBm", model.Mean); Assert.Contains("Aguardando", model.Variation);
+        model.AcceptPreview(wifi with { RssiDbm = null }, TimeSpan.FromSeconds(1));
+        model.AcceptPreview(wifi with { RssiDbm = -55 }, TimeSpan.FromSeconds(2));
+        Assert.Equal("-53,5 dBm", model.Mean); Assert.Equal("Variação observada de 3 dB", model.Variation);
+        model.WaitForInterface(); Assert.Equal("—", model.Mean); Assert.Contains("Aguardando", model.Variation);
+    }
+
+    [Fact]
+    public void Window_statistics_discard_expired_preview_readings()
+    {
+        var model = new SignalHistoryViewModel(); var clock = new ManualClock(); model.BeginPreview();
+        var wifi = TestData.Wifi(clock) with { RssiSource = "WlanQueryInterface:rssi", RssiDbm = -95 };
+        model.AcceptPreview(wifi, TimeSpan.Zero);
+        model.AcceptPreview(wifi with { RssiDbm = -50 }, TimeSpan.FromSeconds(61));
+        Assert.Equal("-50,0 dBm", model.Mean); Assert.Single(model.Points);
+    }
+
+    [Fact]
     public async Task Collection_progress_counts_processed_positions_without_treating_future_cancellation_as_completion()
     {
         var session = await SessionComparerTests.CreateSession(-60);

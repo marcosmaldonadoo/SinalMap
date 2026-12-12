@@ -13,7 +13,7 @@ public partial class FloorPlanWindow : Window
     private bool checkingClose;
     private FloorPlanViewModel? observedModel;
     private Guid? lastSelectedPointId;
-    public FloorPlanWindow() => InitializeComponent();
+    public FloorPlanWindow() { InitializeComponent(); Services.DarkWindowTheme.Attach(this); }
 
     private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
     {

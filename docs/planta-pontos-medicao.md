@@ -8,12 +8,12 @@ Na versão gráfica 1.2.2, abra `SinalMap-v1.2.2-win-x64.exe`, disponível na [r
 
 ## Usar a planta
 
-1. Abra a aplicação e confira a interface Wi-Fi, o destino IPv4 autorizado e a pasta dos JSONs na janela principal.
+1. Na revisão local em desenvolvimento, abra a aplicação e confira o gateway automático da interface Wi-Fi na janela principal; a pasta dos JSONs será escolhida após o teste. A release pública v1.2.2 ainda usa a configuração anterior.
 2. Clique em **Planta da loja** e em **Importar foto…**. Escolha uma imagem PNG ou JPEG local, com até 20 MiB. A imagem deve ter até 12000 pixels em cada dimensão e 40 milhões de pixels no total. Corrija a orientação no arquivo antes de importar se a foto estiver girada.
 3. Clique na posição do roteador na imagem. O marcador **R** indica essa referência manual. **Marcar roteador na planta** permite ajustá-la depois.
 4. Clique em **+ Novo ponto** e depois no local onde será feita a medição. Dê um nome ao ponto, por exemplo “Caixa” ou “Estoque”. Os círculos numerados e a lista permitem alternar os pontos.
 5. Vá fisicamente até o ponto selecionado com o notebook e clique em **Medir neste ponto · 60 s**. Na primeira coleta, escolha onde salvar o projeto. Permaneça no local durante a medição. O sinal é obtido do adaptador do notebook, nas mesmas condições da coleta existente.
-6. Ao terminar, o JSON original fica na pasta de resultados e seu vínculo é salvo no projeto da planta. A área **Última coleta neste ponto** mostra a média e a quantidade de leituras válidas, ou um traço quando não houve RSSI válido. Uma coleta cancelada e salva fica identificada como parcial.
+6. Ao terminar, escolha a pasta onde salvar o JSON original; após a gravação, seu vínculo é salvo no projeto da planta. A área **Última coleta neste ponto** mostra a média e a quantidade de leituras válidas, ou um traço quando não houve RSSI válido. Uma coleta cancelada e salva fica identificada como parcial.
 7. Para outro local, crie um novo ponto. Um ponto que já tem coletas não pode ser reposicionado; cada vínculo preserva o nome e as coordenadas do ponto e do roteador usados naquele momento.
 
 O teclado também permite marcar a planta: coloque o foco na imagem, use as setas e confirme com `Enter`. `Shift` permite ajustes menores; `Home` centraliza o cursor e `Esc` cancela a marcação. No modo de seleção, setas, `Home` e `End` alternam os pontos. `Ctrl+S` salva o projeto.
@@ -46,7 +46,7 @@ O arquivo `*.sinalmap-planta.json` tem formato próprio, com `schemaVersion=1`, 
 
 Abra e edite cada projeto em uma única instância por vez. Não há detecção de conflito entre duas cópias abertas: uma gravação posterior pode substituir marcações e vínculos salvos pela outra instância. Os JSONs originais de coleta permanecem preservados.
 
-Antes de medir, o projeto e as posições são salvos. Durante a aquisição ou enquanto houver um JSON pendente, edição, troca da imagem e fechamento da planta ficam bloqueados. **Parar e salvar parcial** usa o cancelamento já existente. Se a gravação do JSON falhar, a janela permite escolher outra pasta, tentar salvar a coleta novamente ou descartá-la com confirmação. O vínculo só é criado após a gravação do JSON.
+Antes de medir, o projeto e as posições são salvos. Durante a aquisição ou enquanto houver um JSON pendente, edição, troca da imagem e fechamento da planta ficam bloqueados. **Parar e salvar parcial** usa o cancelamento já existente. Cancelar a escolha da pasta ou falhar ao gravar mantém a sessão em memória. Use **Escolher onde salvar…** para tentar novamente, ou descarte a coleta com confirmação. O vínculo só é criado após a gravação do JSON.
 
 O fechamento da janela principal também respeita uma operação em andamento na planta, mesmo quando o projeto não apresenta alterações por salvar. Conclua a operação ou resolva a pendência indicada antes de sair.
 

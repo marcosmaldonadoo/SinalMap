@@ -177,8 +177,8 @@ public sealed class FloorPlanViewModel : ObservableObject
     public string MeasurementHint => !HasProject ? "Importe a planta da loja." : Router is null ? "Marque onde fica o roteador." :
         SelectedPoint is null ? "Marque e selecione um ponto de medição." : Probe.HasPendingSave ? "Salve ou descarte a coleta pendente antes de continuar." :
         project!.Measurements.Count >= FloorPlanValidation.MaximumMeasurements ? "Este projeto atingiu o limite de coletas. Inicie outro projeto para continuar." :
-        Probe.HasTargetError ? "Confira o destino IPv4 na janela principal." : !Probe.StartCommand.CanExecute(null) && !Probe.IsBusy ?
-        "Confira a interface Wi-Fi e o destino IPv4 na janela principal." : $"Vá com o notebook até {SelectedPoint.Name} e permaneça ali durante os 60 segundos.";
+        Probe.HasTargetError ? "Confira o gateway do Wi-Fi na janela principal." : !Probe.StartCommand.CanExecute(null) && !Probe.IsBusy ?
+        "Confira a interface Wi-Fi e seu gateway na janela principal." : $"Vá com o notebook até {SelectedPoint.Name} e permaneça ali durante os 60 segundos.";
     public string ProjectName
     {
         get => project?.Name ?? "";

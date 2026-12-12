@@ -1,0 +1,12 @@
+<UserControl x:Class="SinalMap.Desktop.Wpf.Controls.BrandMark"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             AutomationProperties.Name="SinalMap — diagnóstico de Wi-Fi">
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+        <Image Source="/SinalMap.Desktop.Wpf;component/Assets/sinalmap-symbol.png" Width="34" Height="44" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,12,0" />
+        <StackPanel VerticalAlignment="Center">
+            <TextBlock FontSize="26" FontWeight="Bold"><Run Text="Sinal" Foreground="{StaticResource Ink}" /><Run Text="Map" Foreground="{StaticResource Accent}" /></TextBlock>
+            <TextBlock Text="DIAGNÓSTICO DE WI-FI" FontSize="9" Foreground="{StaticResource Metadata}" FontWeight="SemiBold" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

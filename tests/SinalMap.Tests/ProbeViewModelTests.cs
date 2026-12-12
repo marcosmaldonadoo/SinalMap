@@ -140,7 +140,7 @@ public sealed class ProbeViewModelTests
         }
     }
     [Fact]
-    public async Task Gateway_suggestion_follows_the_selected_interface_until_the_target_is_edited()
+    public async Task Gateway_follows_the_selected_interface_and_has_no_manual_override()
     {
         var h = new Harness(presetTarget: false);
         h.Wifi.Items = [h.Wifi.Items[0] with { Ipv4Gateway = "192.0.2.1" }];
@@ -151,10 +151,10 @@ public sealed class ProbeViewModelTests
         Assert.Equal("198.51.100.1", h.Model.TargetText);
         h.Model.SelectedInterface = null;
         Assert.Empty(h.Model.TargetText);
-        h.Model.TargetText = "203.0.113.8";
         h.Model.SelectedInterface = h.Wifi.Items[0];
         await h.Model.RefreshAsync();
-        Assert.Equal("203.0.113.8", h.Model.TargetText);
+        Assert.Equal("192.0.2.1", h.Model.TargetText);
+        Assert.Null(typeof(ProbeViewModel).GetProperty(nameof(ProbeViewModel.TargetText))!.SetMethod);
         Assert.Empty(h.Icmp.Invocations);
     }
 
@@ -374,7 +374,8 @@ public sealed class ProbeViewModelTests
     {
         var h = new Harness();
         await h.Model.RefreshAsync();
-        h.Model.TargetText = target;
+        h.Wifi.Items = [h.Wifi.Items[0] with { Ipv4Gateway = target }];
+        await h.Model.RefreshAsync();
         Assert.True(h.Model.HasTargetError);
         Assert.False(h.Model.StartCommand.CanExecute(null));
         await h.Model.StartAsync();
@@ -385,16 +386,18 @@ public sealed class ProbeViewModelTests
     }
 
     [Fact]
-    public async Task Correcting_the_target_clears_inline_validation_and_enables_collection_without_sending_packets()
+    public async Task Refreshing_gateway_configuration_clears_validation_without_sending_packets()
     {
         var h = new Harness(presetTarget: false);
         await h.Model.RefreshAsync();
-        Assert.False(h.Model.HasTargetError);
-        Assert.False(h.Model.StartCommand.CanExecute(null));
-        h.Model.TargetText = "127.0.0.1";
         Assert.True(h.Model.HasTargetError);
         Assert.False(h.Model.StartCommand.CanExecute(null));
-        h.Model.TargetText = "192.0.2.1";
+        h.Wifi.Items = [h.Wifi.Items[0] with { Ipv4Gateway = "127.0.0.1" }];
+        await h.Model.RefreshAsync();
+        Assert.True(h.Model.HasTargetError);
+        Assert.False(h.Model.StartCommand.CanExecute(null));
+        h.Wifi.Items = [h.Wifi.Items[0] with { Ipv4Gateway = "192.0.2.1" }];
+        await h.Model.RefreshAsync();
         Assert.False(h.Model.HasTargetError);
         Assert.True(h.Model.StartCommand.CanExecute(null));
         Assert.Empty(h.Icmp.Invocations);
@@ -405,7 +408,7 @@ public sealed class ProbeViewModelTests
     public async Task Two_connected_interfaces_require_explicit_selection()
     {
         var h = new Harness();
-        h.Wifi.Items = [new(TestData.InterfaceId, "one", WifiConnectionState.Connected), new(Guid.NewGuid(), "two", WifiConnectionState.Connected)];
+        h.Wifi.Items = [new(TestData.InterfaceId, "one", WifiConnectionState.Connected), new(Guid.NewGuid(), "two", WifiConnectionState.Connected) { Ipv4Gateway = "198.51.100.1" }];
         await h.Model.RefreshAsync();
         Assert.Null(h.Model.SelectedInterface);
         Assert.True(h.Model.ShowOperationNotice);
@@ -415,6 +418,85 @@ public sealed class ProbeViewModelTests
         h.Model.SelectedInterface = h.Wifi.Items[1];
         await h.Model.StartAsync();
         Assert.Equal(h.Wifi.Items[1].Id, Assert.Single(h.Store.Sessions).InterfaceId);
+    }
+
+    [Fact]
+    public async Task Collection_rechecks_the_gateway_before_sending_and_records_the_current_target()
+    {
+        var h = new Harness();
+        await h.Model.RefreshAsync();
+        h.Wifi.Items = [h.Wifi.Items[0] with { Ipv4Gateway = "198.51.100.1" }];
+        await h.Model.StartAsync();
+        Assert.Equal("198.51.100.1", h.Model.TargetText);
+        Assert.Equal("198.51.100.1", Assert.Single(h.Store.Sessions).TargetAddress);
+    }
+
+    [Fact]
+    public async Task Losing_the_gateway_after_refresh_prevents_ICMP_and_the_save_dialog()
+    {
+        var h = new Harness();
+        await h.Model.RefreshAsync();
+        h.Wifi.Items = [h.Wifi.Items[0] with { Ipv4Gateway = null }];
+        await h.Model.StartAsync();
+        Assert.Empty(h.Icmp.Invocations);
+        Assert.Empty(h.Store.Sessions);
+        Assert.Equal(0, h.Dialogs.FolderCalls);
+        Assert.Contains("gateway", h.Model.Error);
+    }
+
+    [Fact]
+    public async Task Save_location_is_requested_only_after_the_result_exists_and_cancel_keeps_it_for_retry()
+    {
+        var h = new Harness();
+        h.Dialogs.CancelSave = true;
+        h.Dialogs.OnChooseFolder = () =>
+        {
+            Assert.NotNull(h.Model.Result);
+            Assert.Equal(60, h.Icmp.Invocations.Count);
+            Assert.True(h.Model.HasPendingSave);
+            Assert.Empty(h.Store.Sessions);
+        };
+        await h.Model.RefreshAsync();
+        Assert.Equal(0, h.Dialogs.FolderCalls);
+        await h.Model.StartAsync();
+        var result = h.Model.Result;
+        Assert.True(h.Model.HasPendingSave);
+        Assert.Empty(h.Model.Error);
+        Assert.Empty(h.Model.SavedPath);
+        Assert.False(await h.Model.RequestCloseAsync());
+        await h.Model.OpenAsync("unused.json");
+        await h.Model.StartAsync();
+        Assert.Equal(60, h.Icmp.Invocations.Count);
+        Assert.Equal(0, h.ReadCalls);
+        h.Dialogs.CancelSave = false;
+        h.Dialogs.SelectedFolder = Path.Combine(Path.GetTempPath(), "coleta-ficticia-escolhida");
+        await h.Model.RetrySaveAsync();
+        Assert.Same(result, h.Model.Result);
+        Assert.Single(h.Store.Sessions);
+        Assert.Equal(2, h.Dialogs.FolderCalls);
+        Assert.Equal(Path.GetFullPath(h.Dialogs.SelectedFolder), Path.GetDirectoryName(h.Model.SavedPath));
+        Assert.False(h.Model.HasPendingSave);
+    }
+
+    [Fact]
+    public async Task Closing_a_collection_keeps_the_partial_result_if_the_save_dialog_is_cancelled()
+    {
+        var h = new Harness();
+        var started = Signal();
+        h.Dialogs.CancelSave = true;
+        h.Wifi.OnRead = async token => { started.TrySetResult(); await Task.Delay(Timeout.Infinite, token); return null!; };
+        await h.Model.RefreshAsync();
+        var collection = h.Model.StartAsync();
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.False(await h.Model.RequestCloseAsync());
+        await collection;
+        Assert.True(h.Model.HasPendingSave);
+        Assert.Empty(h.Store.Sessions);
+        h.Dialogs.CancelSave = false;
+        await h.Model.RetrySaveAsync();
+        Assert.True(Assert.Single(h.Store.Sessions).Cancelled);
+        Assert.False(h.Store.SawCancelledToken);
+        Assert.True(await h.Model.RequestCloseAsync());
     }
 
     [Fact]
@@ -446,7 +528,7 @@ public sealed class ProbeViewModelTests
         await h.Model.StartAsync();
         await h.Model.OpenAsync("unused.json");
         await h.Model.RefreshAsync();
-        Assert.Equal(1, h.Wifi.ListCalls);
+        Assert.Equal(2, h.Wifi.ListCalls);
         Assert.Equal(0, h.ReadCalls);
         Assert.False(h.Model.StartCommand.CanExecute(null));
         h.Model.Cancel();
@@ -494,7 +576,7 @@ public sealed class ProbeViewModelTests
         await h.Model.OpenAsync("unused.json");
         Assert.Single(h.Store.Sessions);
         Assert.Equal(0, h.ReadCalls);
-        h.Model.OutputFolder = Path.Combine(h.Model.OutputFolder, "retry");
+        h.Dialogs.SelectedFolder = Path.Combine(h.Model.OutputFolder, "retry");
         h.Store.Fail = false;
         await h.Model.RetrySaveAsync();
         Assert.Same(h.Store.Sessions[0], h.Store.Sessions[1]);
@@ -518,7 +600,6 @@ public sealed class ProbeViewModelTests
         h.Store.Hold.SetResult();
         Assert.False(await close);
         await collection;
-        Assert.True(h.Model.CanEditFolder);
         Assert.True(h.Model.RetrySaveCommand.CanExecute(null));
         h.Store.Fail = false;
         await h.Model.RetrySaveAsync();
@@ -580,7 +661,7 @@ public sealed class ProbeViewModelTests
                 if (ReadFailure) throw new InvalidDataException("synthetic private text");
                 return await TestData.Session();
             }, Dialogs, Path.Combine(Path.GetTempPath(), "sinalmap-simulated"), signalRefresher: signalRefresher, nearbyReader: nearbyReader);
-            if (presetTarget) Model.TargetText = "192.0.2.1";
+            if (presetTarget) Wifi.Items = [Wifi.Items[0] with { Ipv4Gateway = "192.0.2.1" }];
         }
     }
 
@@ -622,7 +703,16 @@ public sealed class ProbeViewModelTests
     private sealed class Dialogs : IProbeDialogs
     {
         public bool AcceptDiscard { get; set; }
-        public string? ChooseOutputFolder(string currentFolder) => null;
+        public bool CancelSave { get; set; }
+        public string? SelectedFolder { get; set; }
+        public Action? OnChooseFolder { get; set; }
+        public int FolderCalls { get; private set; }
+        public string? ChooseOutputFolder(string currentFolder)
+        {
+            FolderCalls++;
+            OnChooseFolder?.Invoke();
+            return CancelSave ? null : SelectedFolder ?? currentFolder;
+        }
         public string? ChooseSessionFile() => null;
         public bool ConfirmDiscard() => AcceptDiscard;
     }

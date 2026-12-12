@@ -27,12 +27,16 @@ internal sealed class FloorPlanDialogs(Func<Window> owner) : IFloorPlanDialogs
         return dialog.ShowDialog(owner()) == true ? dialog.FileName : null;
     }
 
-    public UnsavedProjectChoice ConfirmUnsavedChanges() => MessageBox.Show(owner(),
-        "O projeto da planta tem alterações não salvas. Deseja salvá-las? Os JSONs de coleta já gravados não são apagados ao descartar as alterações da planta.",
-        "Salvar projeto da planta", MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.Cancel) switch
+    public UnsavedProjectChoice ConfirmUnsavedChanges()
+    {
+        var dialog = new ConfirmationWindow("Salvar projeto da planta",
+            "O projeto da planta tem alterações não salvas. Deseja salvá-las? Os JSONs de coleta já gravados não são apagados ao descartar as alterações da planta.", "Salvar projeto", showDiscard: true) { Owner = owner() };
+        _ = dialog.ShowDialog();
+        return dialog.Choice switch
         {
-            MessageBoxResult.Yes => UnsavedProjectChoice.Save,
-            MessageBoxResult.No => UnsavedProjectChoice.Discard,
+            ConfirmationChoice.Confirm => UnsavedProjectChoice.Save,
+            ConfirmationChoice.Alternate => UnsavedProjectChoice.Discard,
             _ => UnsavedProjectChoice.Cancel
         };
+    }
 }

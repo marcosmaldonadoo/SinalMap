@@ -14,6 +14,16 @@ public sealed class SignalChart : FrameworkElement
     private Point? pointer;
     private int? keyboardIndex;
     private string selectionDescription = "";
+    private IReadOnlyList<SignalPoint>? pausedPoints;
+    public IReadOnlyList<SignalPoint> DisplayPoints => pausedPoints ?? Points ?? [];
+    public static readonly DependencyProperty UseAdjustedScaleProperty = DependencyProperty.Register(nameof(UseAdjustedScale), typeof(bool), typeof(SignalChart), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
+    public bool UseAdjustedScale { get => (bool)GetValue(UseAdjustedScaleProperty); set => SetValue(UseAdjustedScaleProperty, value); }
+    public static readonly DependencyProperty IsDisplayPausedProperty = DependencyProperty.Register(nameof(IsDisplayPaused), typeof(bool), typeof(SignalChart), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender,
+        (owner, args) => { var chart = (SignalChart)owner; chart.pausedPoints = (bool)args.NewValue ? chart.Points?.ToArray() ?? [] : null; chart.OnPointsChanged(); }));
+    public bool IsDisplayPaused { get => (bool)GetValue(IsDisplayPausedProperty); set => SetValue(IsDisplayPausedProperty, value); }
+    public static readonly DependencyProperty HistoryRevisionProperty = DependencyProperty.Register(nameof(HistoryRevision), typeof(int), typeof(SignalChart), new PropertyMetadata(0,
+        (owner, _) => { var chart = (SignalChart)owner; chart.SetCurrentValue(IsDisplayPausedProperty, false); chart.keyboardIndex = null; chart.pointer = null; chart.OnPointsChanged(); }));
+    public int HistoryRevision { get => (int)GetValue(HistoryRevisionProperty); set => SetValue(HistoryRevisionProperty, value); }
     public SignalChart()
     {
         Cursor = Cursors.Cross;
@@ -44,19 +54,28 @@ public sealed class SignalChart : FrameworkElement
         var plot = new Rect(52, 34, ActualWidth - 74, ActualHeight - 84);
         dc.DrawRoundedRectangle(ThemeBrush("ScopeSurface"), null,
             new Rect(0, 0, ActualWidth, ActualHeight), 8, 8);
-        var points = Points ?? [];
+        var points = DisplayPoints;
         var values = points.Where(p => p.RssiDbm.HasValue).Select(p => p.RssiDbm!.Value).ToArray();
         var min = Math.Min(-100d, values.Length == 0 ? -100 : Math.Floor(values.Min() / 10d) * 10);
         var max = Math.Max(-20d, values.Length == 0 ? -20 : Math.Ceiling(values.Max() / 10d) * 10);
+        if (UseAdjustedScale && values.Length > 0) { min = Math.Floor((values.Min() - 4) / 5d) * 5; max = Math.Ceiling((values.Max() + 4) / 5d) * 5; }
         var end = Math.Max(60, points.Count == 0 ? 60 : Math.Ceiling(points.Max(p => p.Seconds) / 10) * 10);
         var grid = new Pen(ThemeBrush("ScopeGrid"), 1);
         var stroke = ThemeBrush("ScopeTrace");
-        var line = new Pen(stroke, 2);
+        var line = new Pen(stroke, 2.5);
         var tickCount = (int)Math.Clamp(Math.Floor(plot.Height / 25), 4, 8);
-        var step = 10d;
+        var step = max - min <= 30 ? 5d : 10d;
         while ((max - min) / step > tickCount) step *= 2;
         min = Math.Floor(min / step) * step;
         max = Math.Ceiling(max / step) * step;
+        foreach (var band in new[] { (-1000d, -70d, "SignalWeakArea", "< −70"), (-70d, -60d, "SignalModerateArea", "−70 a −60"),
+                     (-60d, -50d, "SignalGoodArea", "−60 a −50"), (-50d, 1000d, "SignalStrongArea", "≥ −50") })
+        {
+            var top = Y(Math.Min(max, band.Item2)); var bottom = Y(Math.Max(min, band.Item1));
+            if (bottom <= top) continue;
+            dc.DrawRectangle(ThemeBrush(band.Item3), null, new Rect(plot.Left, top, plot.Width, bottom - top));
+            if (plot.Width > 340 && bottom - top > 25) Label(band.Item4, plot.Right - 77, top + 7);
+        }
         for (var value = min; value <= max; value += step)
         {
             var y = Y(value);
@@ -100,6 +119,14 @@ public sealed class SignalChart : FrameworkElement
             var lastPoint = new Point(X(last.Seconds), Y(lastValue));
             dc.DrawEllipse(ThemeBrush("ScopeHalo"), null, lastPoint, 7, 7);
             dc.DrawEllipse(stroke, null, lastPoint, 3.5, 3.5);
+            if (pointer is null && keyboardIndex is null)
+            {
+                var labelX = Math.Clamp(lastPoint.X - 25, plot.Left, plot.Right - 55);
+                var labelY = Math.Clamp(lastPoint.Y - 31, plot.Top, plot.Bottom - 21);
+                dc.DrawRoundedRectangle(ThemeBrush("Action"), null, new Rect(labelX, labelY, 55, 20), 10, 10);
+                dc.DrawText(new FormattedText(IsDisplayPaused ? "pausado" : "última", CultureInfo.GetCultureInfo("pt-BR"), FlowDirection.LeftToRight,
+                    MeasurementTypeface(), 10, ThemeBrush("OnAccent"), VisualTreeHelper.GetDpi(this).PixelsPerDip), new Point(labelX + 7, labelY + 3));
+            }
         }
         SignalPoint? selected = keyboardIndex is { } index && index >= 0 && index < points.Count ? points[index] : null;
         if (selected is null && pointer is { } mouse && plot.Contains(mouse) && points.Count > 0)
@@ -187,7 +214,7 @@ public sealed class SignalChart : FrameworkElement
     protected override void OnGotKeyboardFocus(KeyboardFocusChangedEventArgs e)
     {
         base.OnGotKeyboardFocus(e);
-        if (Points is { Count: > 0 } points) keyboardIndex = points.Count - 1;
+        if (DisplayPoints is { Count: > 0 } points) keyboardIndex = points.Count - 1;
         UpdateSelectionDescription();
         InvalidateVisual();
     }
@@ -203,7 +230,7 @@ public sealed class SignalChart : FrameworkElement
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (Points is not { Count: > 0 } points) return;
+        if (DisplayPoints is not { Count: > 0 } points) return;
         switch (e.Key)
         {
             case Key.Left: keyboardIndex = keyboardIndex is { } left ? Math.Max(0, left - 1) : points.Count - 1; break;
@@ -220,7 +247,7 @@ public sealed class SignalChart : FrameworkElement
 
     private void OnPointsChanged()
     {
-        if (keyboardIndex is { } index) keyboardIndex = Points is { Count: > 0 } points ? Math.Min(index, points.Count - 1) : null;
+        if (keyboardIndex is { } index) keyboardIndex = DisplayPoints is { Count: > 0 } points ? Math.Min(index, points.Count - 1) : null;
         UpdateSelectionDescription();
     }
 
@@ -230,7 +257,7 @@ public sealed class SignalChart : FrameworkElement
     private void UpdateSelectionDescription()
     {
         var previous = selectionDescription;
-        selectionDescription = keyboardIndex is { } index && Points is { } points && index >= 0 && index < points.Count ? Describe(points[index]) : "";
+        selectionDescription = keyboardIndex is { } index && DisplayPoints is { } points && index >= 0 && index < points.Count ? Describe(points[index]) : "";
         if (previous != selectionDescription && UIElementAutomationPeer.FromElement(this) is { } peer)
             peer.RaisePropertyChangedEvent(AutomationElementIdentifiers.ItemStatusProperty, previous, selectionDescription);
     }

@@ -40,6 +40,10 @@ public sealed class SignalHistoryViewModel : ObservableObject
     public string StateLabel => preview ? "MONITORANDO" : collecting ? "COLETANDO" : points.Count > 0 ? "HISTÓRICO" : "AGUARDANDO";
     public string Minimum => DescribeExtreme(minimum: true);
     public string Maximum => DescribeExtreme(minimum: false);
+    public string Mean => points.Where(p => p.RssiDbm.HasValue).Select(p => p.RssiDbm!.Value).ToArray() is { Length: > 0 } values
+        ? $"{values.Average().ToString("N1", CultureInfo.GetCultureInfo("pt-BR"))} dBm" : "—";
+    public string Variation => points.Where(p => p.RssiDbm.HasValue).Select(p => p.RssiDbm!.Value).ToArray() is { Length: > 1 } values
+        ? $"Variação observada de {values.Max() - values.Min()} dB" : "Aguardando mais leituras";
     public string ReadingsLabel => $"{points.Count(p => p.RssiDbm.HasValue)}/{points.Count} " +
         (preview ? "leituras recentes com RSSI · sem gravação" : "posições com RSSI");
     public bool HasIssues => !string.IsNullOrEmpty(LatestIssues);
@@ -169,6 +173,7 @@ public sealed class SignalHistoryViewModel : ObservableObject
         Notify(nameof(Position)); Notify(nameof(Availability)); Notify(nameof(Range)); Notify(nameof(LatestIssues));
         Notify(nameof(StateLabel)); Notify(nameof(Minimum)); Notify(nameof(Maximum)); Notify(nameof(ReadingsLabel)); Notify(nameof(HasIssues));
         Notify(nameof(ReadingStatus));
+        Notify(nameof(Mean)); Notify(nameof(Variation));
         Notify(nameof(TimeAxisLabel));
         Notify(nameof(IsCollecting)); Notify(nameof(HistoryTitle)); Notify(nameof(HistoryHint));
         Notify(nameof(ProcessedPositions)); Notify(nameof(ProgressValue)); Notify(nameof(ProgressLabel));

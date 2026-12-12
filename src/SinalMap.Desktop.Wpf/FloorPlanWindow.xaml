@@ -167,8 +167,7 @@
                     <Border Background="{StaticResource WarningSurface}" BorderBrush="{StaticResource WarningBorder}" BorderThickness="1" CornerRadius="{StaticResource ControlRadius}" Padding="12" Margin="0,0,0,8" Visibility="{Binding Probe.HasPendingSave, Converter={StaticResource BoolVisibility}}">
                         <StackPanel><TextBlock Text="Coleta ainda não salva" FontWeight="SemiBold" Foreground="{StaticResource WarningInk}" />
                             <TextBlock Text="{Binding Probe.Error}" Style="{StaticResource Caption}" Margin="0,4,0,8" />
-                            <Button Content="Escolher pasta dos JSONs…" Command="{Binding Probe.ChooseFolderCommand}" Margin="0,0,0,8" />
-                            <Button Content="Tentar salvar a coleta" Command="{Binding RetrySessionSaveCommand}" Style="{StaticResource PrimaryButton}" Margin="0,0,0,8" />
+                            <Button Content="Escolher onde salvar…" Command="{Binding RetrySessionSaveCommand}" Style="{StaticResource PrimaryButton}" Margin="0,0,0,8" />
                             <Button Content="Descartar coleta…" Command="{Binding Probe.DiscardCommand}" Style="{StaticResource QuietButton}" />
                         </StackPanel>
                     </Border>

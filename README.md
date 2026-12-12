@@ -21,6 +21,8 @@ O pacote **SinalMap-Console-v1.2.2-win-x64.zip** contém a ferramenta de linha d
 
 A primeira aba **Redes e canais** mostra anúncios próximos em 2,4/5 GHz e uma sugestão informativa de canal. Consulte as [fontes, critérios e limites da comparação](docs/redes-canais.md).
 
+A revisão em desenvolvimento aplica um [tema escuro compartilhado](docs/tema-escuro.md) às telas de monitoramento, análise, planta e confirmação. Essa revisão ainda não faz parte dos downloads 1.2.2 acima.
+
 ## Pré-requisitos
 
 - SDK **.NET 10** estável. `global.json` aceita versões estáveis da linha 10.0 a partir de 10.0.100.
@@ -66,7 +68,7 @@ O campo **Rede conectada · SSID**, na coluna lateral, mostra o nome retornado p
 
 A janela solicita uma **varredura Wi-Fi a cada 5 segundos**, também durante o teste de 60 s, e prioriza o RSSI da consulta em tempo real para conexões de enlace único não MLO. Isso corrige o caso observado neste adaptador, em que somente consultar repetidamente mantinha o RSSI estático. Varreduras podem aumentar a latência; a tela, o resumo e o JSON registram essa condição. A confirmação de conclusão é acompanhada separadamente do pedido. Consulte o [diagnóstico e os limites da correção](docs/correcao-rssi-estatico.md).
 
-Para salvar uma medição, confira o destino autorizado e a pasta e clique em **Coletar por 60 segundos**. O gateway IPv4 é preenchido apenas quando há um único candidato válido da interface selecionada. Sem gateway ou com vários candidatos, o campo continua vazio; um destino editado pelo usuário é preservado ao atualizar ou trocar a interface. Erros de IPv4 aparecem junto ao campo e impedem o início pelo botão. Expanda **Pasta de resultados** para alterar o caminho, cujo padrão é `Documentos/SinalMap/results`, independente do diretório de onde o aplicativo foi aberto. A coleta dura 60 segundos; o progresso conta posições processadas, e as abas de resumo, tabela, contexto e ocorrências aparecem quando há um resultado.
+Na revisão local em desenvolvimento, clique em **Coletar por 60 segundos**: o destino é o gateway IPv4 da interface Wi-Fi informado pelo Windows, exibido sem edição e reconsultado antes do teste. Sem um único gateway válido, a coleta fica bloqueada; o monitor continua disponível. Ao terminar, escolha a pasta onde salvar o JSON. O nome do arquivo é gerado automaticamente, sem sobrescrever arquivos existentes. Cancelar a escolha mantém o resultado em memória. A pasta anterior serve somente como localização inicial do seletor. As abas de resumo, tabela, contexto e ocorrências aparecem quando há um resultado. Esse fluxo ainda não integra a release pública v1.2.2.
 
 O valor de sinal vem do adaptador, por exemplo `−60 dBm`; ele não é fixado nem convertido de porcentagem. Leituras ausentes ficam indisponíveis e interrompem a linha. Ao abrir um JSON, o mesmo gráfico mostra o histórico salvo. Consulte os [critérios do sinal ao vivo](docs/sinal-ao-vivo.md).
 
@@ -74,7 +76,7 @@ O monitor pausa antes de uma coleta ou da abertura de arquivo. O resultado fica 
 
 A interface destaca a última leitura, os extremos registrados e a quantidade de posições com RSSI. A régua de dBm acompanha o mesmo valor real do visor; quando falta RSSI, o visor mostra um traço e a régua fica sem marcador. Ela não converte qualidade percentual nem atribui uma classificação de cobertura. Passe o mouse sobre o gráfico para consultar o tempo e o valor de cada posição. Com o gráfico em foco, use `←`/`→`, `Home` e `End`; `Esc` encerra a seleção por teclado. O indicador distingue coleta ao vivo de histórico; **Detalhes e diagnóstico** reúne fontes, varreduras e ocorrências. Uma nova coleta ou um novo histórico volta à leitura principal; as atualizações por amostra preservam a posição de inspeção. Os comandos de iniciar e cancelar permanecem acessíveis enquanto a configuração e o conteúdo da aba rolam em janelas menores. A tabela mantém posição, RSSI e RTT fixos durante a rolagem horizontal e permite copiar a seleção com `Ctrl+C`.
 
-Cancelar ou fechar durante a coleta solicita cancelamento e aguarda o salvamento parcial. Se a gravação falhar, a janela mantém a sessão em memória e bloqueia sua substituição. O aviso oferece **Escolher outra pasta…** e **Tentar salvar novamente** diretamente. Descartar uma sessão não salva exige confirmação explícita. Encerramento forçado ainda pode perder esses dados.
+Cancelar ou fechar durante a coleta solicita cancelamento e abre a escolha da pasta para salvar a sessão parcial. Se você cancelar a escolha ou a gravação falhar, a janela mantém a sessão em memória e bloqueia sua substituição e o fechamento. Use **Escolher onde salvar…** para tentar novamente. Descartar uma sessão não salva exige confirmação explícita. Encerramento forçado ainda pode perder esses dados.
 
 Use **Abrir coleta** (`Ctrl+O`) para analisar um arquivo existente sem iniciar ICMP; `F5` atualiza as interfaces. O [roteiro WPF](docs/validacao-wpf.md) informa o estado das verificações e as limitações do piloto.
 

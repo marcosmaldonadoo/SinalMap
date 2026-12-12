@@ -12,7 +12,7 @@ public partial class MainWindow : Window
     private bool allowClose;
     public FloorPlanViewModel? FloorPlan { get; set; }
     public Window? ActiveFloorPlanWindow { get; private set; }
-    public MainWindow() => InitializeComponent();
+    public MainWindow() { InitializeComponent(); Services.DarkWindowTheme.Attach(this); }
 
     private void OnOpenFloorPlan(object sender, RoutedEventArgs e)
     {

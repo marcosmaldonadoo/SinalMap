@@ -22,7 +22,7 @@ internal static class WindowsGatewayDiscovery
                 catch (NetworkInformationException) { /* A ausência de gateway não impede listar o Wi-Fi. */ }
             }
         }
-        catch (NetworkInformationException) { /* Sem sugestão; o destino continua editável. */ }
+        catch (NetworkInformationException) { /* Sem gateway; a janela mantém o monitor e impede iniciar o teste. */ }
         return result;
     }
 
