@@ -7,7 +7,7 @@
 
 A marca combina o símbolo de localização e Wi-Fi com o logotipo **SinalMap — Diagnóstico de Wi-Fi**. A [atualização da identidade visual](docs/identidade-visual.md) aplica o azul da marca à interface e incorpora o símbolo ao ícone do executável. Essa identidade visual integra a versão 1.2.2.
 
-**SinalMap 1.3.0** — aplicativo open source de site survey Wi-Fi para Windows. Inclui monitoramento ao vivo, medições de RSSI por ponto na planta, comparação entre rodadas e console para coleta ICMP.
+**SinalMap 1.3.1** — aplicativo open source de site survey Wi-Fi para Windows. Inclui monitoramento ao vivo, medições de RSSI por ponto na planta, comparação entre rodadas e console para coleta ICMP.
 
 A documentação do projeto é mantida em **português brasileiro**. A versão em inglês será preparada em uma etapa futura.
 
@@ -19,13 +19,13 @@ Abra **Site survey · Planta**, importe uma imagem ou abra o projeto. Marque o r
 
 A meta inicial de −67 dBm é uma referência ajustável. O painel mostra o progresso e permite revisar primeiro os pontos com menor média. Em **Resumo**, defina uma referência e compare a rodada seguinte ponto a ponto. As vistas **Meta** e **Diferença** aplicam essas leituras à planta. Consulte o [guia do levantamento em campo](docs/levantamento.md) para interpretar os resultados e testar o fluxo.
 
-Use **Abrir coleta** para consultar JSONs históricos, inclusive arquivos do teste experimental de internet. O console continua disponível para coletas ICMP.
+Use Ctrl+O para consultar JSONs históricos, inclusive arquivos do teste experimental de internet. O console continua disponível para coletas ICMP.
 
 ## Baixar e abrir no Windows
 
-Baixe **[SinalMap-v1.3.0-win-x64.exe](https://github.com/marcosmaldonadoo/SinalMap/releases/download/v1.3.0/SinalMap-v1.3.0-win-x64.exe)** na [release v1.3.0](https://github.com/marcosmaldonadoo/SinalMap/releases/tag/v1.3.0) e abra o arquivo. A aplicação gráfica é um executável único e portátil, com .NET incluído; não exige extrair um ZIP, manter DLLs ao lado ou instalar SDK/runtime separadamente.
+Baixe **[SinalMap-v1.3.1-win-x64.exe](https://github.com/marcosmaldonadoo/SinalMap/releases/download/v1.3.1/SinalMap-v1.3.1-win-x64.exe)** na [release v1.3.1](https://github.com/marcosmaldonadoo/SinalMap/releases/tag/v1.3.1) e abra o arquivo. A aplicação gráfica é um executável único e portátil, com .NET incluído; não exige extrair um ZIP, manter DLLs ao lado ou instalar SDK/runtime separadamente.
 
-O pacote **SinalMap-Console-v1.3.0-win-x64.zip** contém a ferramenta de linha de comando e deve ser extraído antes do uso. Os downloads são para Windows x64, sem assinatura digital. Consulte os [passos de uso](docs/como-executar.md), as [notas da versão](docs/releases/v1.3.0.md) e o [guia de campo](docs/levantamento.md).
+O pacote **SinalMap-Console-v1.3.1-win-x64.zip** contém a ferramenta de linha de comando e deve ser extraído antes do uso. Os downloads são para Windows x64, sem assinatura digital. Consulte os [passos de uso](docs/como-executar.md), as [notas da versão](docs/releases/v1.3.1.md) e o [guia de campo](docs/levantamento.md).
 
 A primeira aba **Redes e canais** mostra anúncios próximos em 2,4/5 GHz e uma sugestão informativa de canal. Consulte as [fontes, critérios e limites da comparação](docs/redes-canais.md).
 
@@ -60,7 +60,7 @@ Para preparar o executável único, o ZIP do console e os hashes SHA-256 no Wind
 ./scripts/Publish-Release.ps1
 ```
 
-Os downloads ficam em `artifacts/releases/1.3.0/`, fora do controle de versão. O script verifica que a publicação WPF produziu somente um `.exe`, sem arquivos de suporte externos, e recusa sobrescrever downloads existentes; use `-ArtifactRoot` para gerar em outra pasta. O perfil `src/SinalMap.Desktop.Wpf/Properties/PublishProfiles/Portable-win-x64.pubxml` usa publicação autocontida, bibliotecas nativas incluídas, compressão e nenhuma remoção de código por trimming. O CI também verifica essa distribuição no Windows.
+Os downloads ficam em `artifacts/releases/1.3.1/`, fora do controle de versão. O script verifica que a publicação WPF produziu somente um `.exe`, sem arquivos de suporte externos, e recusa sobrescrever downloads existentes; use `-ArtifactRoot` para gerar em outra pasta. O perfil `src/SinalMap.Desktop.Wpf/Properties/PublishProfiles/Portable-win-x64.pubxml` usa publicação autocontida, bibliotecas nativas incluídas, compressão e nenhuma remoção de código por trimming. O CI também verifica essa distribuição no Windows.
 
 ## Janela gráfica a partir do código
 
@@ -68,11 +68,11 @@ Os downloads ficam em `artifacts/releases/1.3.0/`, fora do controle de versão. 
 dotnet run --project src/SinalMap.Desktop.Wpf -c Release
 ```
 
-**Redes e canais** mostra anúncios em cache. **Sinal** acompanha até 60 leituras recentes de RSSI em dBm. Passe o mouse sobre o gráfico ou use as setas com o gráfico em foco para inspecionar as leituras. O monitor solicita varreduras a cada 5 s e identifica as ocorrências em **Detalhes e diagnóstico**.
+**Redes e canais** mostra anúncios em cache. **Sinal** acompanha até 60 leituras recentes de RSSI em dBm. Passe o mouse sobre o gráfico ou use as setas com o gráfico em foco para inspecionar as leituras. O monitor solicita varreduras a cada 5 s.
 
 **Site survey · Planta** abre o levantamento. Use **Conexão** para selecionar um adaptador quando houver mais de um conectado. O projeto `*.sinalmap-planta.json` salva a imagem, as marcações e os vínculos históricos. As medições da rodada atual ficam em memória. Consulte o [guia de campo](docs/levantamento.md).
 
-**Abrir coleta** (Ctrl+O) abre um arquivo já gravado. **Ao vivo** (Ctrl+L) volta ao monitor. F5 atualiza a lista de interfaces. Se a janela ficar branca por uma falha de aceleração gráfica, use a opção `--software-rendering` descrita no [guia de execução](docs/como-executar.md).
+Ctrl+O abre um arquivo já gravado e Ctrl+L volta ao monitor. F5 atualiza a lista de interfaces. Se a janela ficar branca por uma falha de aceleração gráfica, use a opção `--software-rendering` descrita no [guia de execução](docs/como-executar.md).
 
 ## Console no Windows
 

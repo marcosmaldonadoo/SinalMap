@@ -42,7 +42,6 @@
     <Grid.RowDefinitions>
       <RowDefinition Height="76" />
       <RowDefinition Height="*" />
-      <RowDefinition Height="30" />
     </Grid.RowDefinitions>
     <Border Background="{StaticResource ShellSurface}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="24,12">
       <Grid>
@@ -52,32 +51,10 @@
         </Grid.ColumnDefinitions>
         <controls:BrandMark HorizontalAlignment="Left" />
         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-          <Button Style="{StaticResource PrimaryButton}" Click="OnOpenFloorPlan" IsEnabled="{Binding CanReplaceSession}" Margin="0,0,8,0">
+          <Button Style="{StaticResource PrimaryButton}" Click="OnOpenFloorPlan" IsEnabled="{Binding CanReplaceSession}">
             <StackPanel Orientation="Horizontal">
               <Path Data="M0,2 L5,0 11,3 16,1 16,15 11,17 5,14 0,16 Z M5,0 L5,14 M11,3 L11,17" Stroke="White" StrokeThickness="1.5" Width="18" Height="18" Stretch="Uniform" Margin="0,0,8,0" />
               <TextBlock Text="Site survey · Planta" Foreground="White" />
-            </StackPanel>
-          </Button>
-          <Button Command="{Binding MonitorCommand}" ToolTip="Voltar ao monitoramento (Ctrl+L)" Margin="0,0,16,0" AutomationProperties.Name="Sinal ao vivo">
-            <Button.Style>
-              <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                <Style.Triggers>
-                  <DataTrigger Binding="{Binding IsMonitoring}" Value="True">
-                    <Setter Property="Background" Value="{StaticResource AccentTint}" />
-                    <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
-                  </DataTrigger>
-                </Style.Triggers>
-              </Style>
-            </Button.Style>
-            <StackPanel Orientation="Horizontal">
-              <Path Data="M0,8 L3,8 5,2 8,14 11,6 13,8 17,8" Stroke="{StaticResource Ink}" StrokeThickness="1.6" Width="18" Height="16" Stretch="Uniform" Margin="0,0,8,0" />
-              <TextBlock Text="Ao vivo" />
-            </StackPanel>
-          </Button>
-          <Button Command="{Binding OpenCommand}" ToolTip="Abrir coleta salva (Ctrl+O)" AutomationProperties.Name="Abrir coleta salva">
-            <StackPanel Orientation="Horizontal">
-              <Path Data="M1,4 L6,4 8,6 17,6 17,16 1,16 Z M1,8 L17,8" Stroke="{StaticResource Muted}" StrokeThickness="1.5" Width="18" Height="18" Stretch="Uniform" Margin="0,0,8,0" />
-              <TextBlock Text="Abrir coleta" />
             </StackPanel>
           </Button>
         </StackPanel>
@@ -127,15 +104,7 @@
           <RowDefinition Height="Auto" />
           <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <DockPanel Margin="0,0,0,16">
-          <Border DockPanel.Dock="Right" Background="{StaticResource AccentTint}" BorderBrush="{StaticResource ControlBorder}" BorderThickness="1" CornerRadius="14" Padding="12,6" VerticalAlignment="Center" Margin="16,0,0,0">
-            <StackPanel Orientation="Horizontal">
-              <Ellipse Width="7" Height="7" Fill="{StaticResource Accent}" Margin="0,0,8,0" />
-              <TextBlock Text="{Binding OperationLabel}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Accent}" />
-            </StackPanel>
-          </Border>
-          <TextBlock Text="{Binding ActivityTitle}" FontSize="24" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-        </DockPanel>
+        <TextBlock Text="{Binding ActivityTitle}" FontSize="24" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,0,0,16" />
         <Border Grid.Row="1" Style="{StaticResource Card}" Padding="12" Margin="0,0,0,12" Visibility="{Binding ShowOperationNotice, Converter={StaticResource BoolVisibility}}" AutomationProperties.Name="Estado da operação">
           <StackPanel>
             <TextBlock Text="{Binding Status}" TextWrapping="Wrap" FontSize="12" />
@@ -153,30 +122,34 @@
           </TabItem>
           <TabItem Header="Sinal" DataContext="{Binding DataContext.Signal, RelativeSource={RelativeSource AncestorType=Window}}">
             <ScrollViewer x:Name="SignalScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Tag="{Binding HistoryRevision, Mode=OneWay, NotifyOnTargetUpdated=True}" TargetUpdated="OnSignalHistoryChanged">
-              <Grid Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" MinHeight="540">
+              <Grid Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" MinHeight="420">
                 <Grid.RowDefinitions>
                   <RowDefinition Height="Auto" />
                   <RowDefinition Height="Auto" />
                   <RowDefinition Height="*" MinHeight="220" />
-                  <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <Border Style="{StaticResource Card}" Padding="20" Margin="0,0,0,16">
                   <StackPanel>
                     <TextBlock Text="Potência do sinal" Style="{StaticResource Caption}" Margin="0,0,0,8" />
-                    <WrapPanel>
-                      <StackPanel Width="190" Margin="0,0,16,0">
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="190" />
+                        <ColumnDefinition Width="*" MaxWidth="256" />
+                        <ColumnDefinition Width="240" />
+                      </Grid.ColumnDefinitions>
+                      <StackPanel Margin="0,0,12,0">
                         <StackPanel Orientation="Horizontal">
                           <TextBlock Text="{Binding NumericValue}" Style="{StaticResource Measurement}" FontSize="64" FontWeight="SemiBold" AutomationProperties.Name="{Binding Value, StringFormat=Sinal Wi-Fi: {0}}" />
                           <TextBlock Text="dBm" Foreground="{StaticResource Muted}" FontSize="18" VerticalAlignment="Bottom" Margin="6,0,0,12" />
                         </StackPanel>
                         <TextBlock Text="{Binding Variation}" Style="{StaticResource Caption}" Margin="0,4,0,0" />
                       </StackPanel>
-                      <StackPanel Width="240" Margin="0,16,20,0">
+                      <StackPanel Grid.Column="1" Margin="0,16,16,0">
                         <TextBlock Text="Escala de RSSI · dBm" Style="{StaticResource Caption}" />
                         <controls:RssiRuler Value="{Binding CurrentRssiDbm, Mode=OneWay}" Height="52" Margin="0,10,0,0" />
                         <TextBlock Text="Faixas de intensidade · referência visual" Style="{StaticResource Caption}" FontSize="10" />
                       </StackPanel>
-                      <StackPanel Width="240" Margin="0,16,0,0">
+                      <StackPanel Grid.Column="2" Margin="0,16,0,0">
                         <TextBlock Text="Observado nesta janela" Style="{StaticResource Caption}" Margin="0,0,0,12" />
                         <UniformGrid Columns="3">
                           <StackPanel>
@@ -193,7 +166,7 @@
                           </StackPanel>
                         </UniformGrid>
                       </StackPanel>
-                    </WrapPanel>
+                    </Grid>
                   </StackPanel>
                 </Border>
                 <Border Grid.Row="1" Background="{StaticResource AccentTint}" CornerRadius="8" Padding="12" Margin="0,0,0,12" Visibility="{Binding IsCollecting, Converter={StaticResource BoolVisibility}}">
@@ -207,42 +180,20 @@
                     <Grid.RowDefinitions>
                       <RowDefinition Height="Auto" />
                       <RowDefinition Height="*" />
-                      <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <DockPanel Margin="0,0,0,8">
                       <WrapPanel DockPanel.Dock="Right" Margin="12,0,0,0">
                         <CheckBox Content="Escala ajustada" Style="{StaticResource ViewOption}" IsChecked="{Binding UseAdjustedScale, ElementName=SignalPlot}" ToolTip="Ajusta o eixo vertical às leituras disponíveis" Margin="0,0,8,0" />
-                        <CheckBox Content="Congelar gráfico" Style="{StaticResource ViewOption}" IsChecked="{Binding IsDisplayPaused, ElementName=SignalPlot}" ToolTip="Congela somente o gráfico; o monitor e a gravação continuam" />
+                        <CheckBox Content="Congelar gráfico" Style="{StaticResource ViewOption}" IsChecked="{Binding IsDisplayPaused, ElementName=SignalPlot}" ToolTip="Congela somente o gráfico. As leituras continuam." />
                       </WrapPanel>
                       <StackPanel>
                         <TextBlock Text="Sinal ao longo do tempo" FontSize="16" FontWeight="SemiBold" />
                         <TextBlock Text="{Binding TimeAxisLabel}" Style="{StaticResource Caption}" Margin="0,4,0,0" />
+                        <TextBlock Text="Gráfico congelado" Foreground="{StaticResource WarningInk}" FontSize="11" Margin="0,4,0,0" Visibility="{Binding IsDisplayPaused, ElementName=SignalPlot, Converter={StaticResource BoolVisibility}}" />
                       </StackPanel>
                     </DockPanel>
                     <controls:SignalChart x:Name="SignalPlot" Grid.Row="1" Points="{Binding Points}" TimeAxisLabel="{Binding TimeAxisLabel}" HistoryRevision="{Binding HistoryRevision}" ClipToBounds="True" AutomationProperties.Name="Histórico de RSSI em dBm" AutomationProperties.HelpText="Use o mouse ou as setas para inspecionar. Home e End vão para a primeira e a última leitura." />
-                    <Grid Grid.Row="2" Margin="0,8,0,0">
-                      <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                      </Grid.ColumnDefinitions>
-                      <StackPanel>
-                        <TextBlock Text="{Binding ReadingsLabel}" Style="{StaticResource Caption}" FontSize="11" />
-                        <TextBlock Text="Visualização pausada · as leituras continuam" Foreground="{StaticResource WarningInk}" FontSize="11" Margin="0,4,0,0" Visibility="{Binding IsDisplayPaused, ElementName=SignalPlot, Converter={StaticResource BoolVisibility}}" />
-                      </StackPanel>
-                      <TextBlock Grid.Column="1" Text="{Binding RefreshSummary}" Style="{StaticResource Caption}" FontSize="11" ToolTip="{Binding RefreshNotice}" />
-                    </Grid>
                   </Grid>
-                </Border>
-                <Border Grid.Row="3" Style="{StaticResource Card}" Padding="16,0" Margin="0,16,0,0">
-                  <Expander x:Name="SignalDetails" Header="Detalhes e diagnóstico">
-                    <StackPanel Margin="0,4,0,12">
-                      <TextBlock Text="{Binding ReadingStatus}" Style="{StaticResource Caption}" />
-                      <TextBlock Text="{Binding Source}" Style="{StaticResource Caption}" Margin="0,4,0,0" />
-                      <TextBlock Text="{Binding RefreshNotice}" Style="{StaticResource Caption}" Margin="0,4,0,0" />
-                      <TextBlock Text="{Binding LatestIssues}" Foreground="{StaticResource ErrorInk}" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="{Binding HasIssues, Converter={StaticResource BoolVisibility}}" />
-                      <TextBlock Text="Ausências e mudanças de contexto interrompem a linha. O RSSI depende do driver." Style="{StaticResource Caption}" Margin="0,6,0,0" />
-                    </StackPanel>
-                  </Expander>
                 </Border>
               </Grid>
             </ScrollViewer>
@@ -356,15 +307,5 @@
         </TabControl>
       </Grid>
     </Grid>
-    <Border Grid.Row="2" Background="{StaticResource ShellSurface}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="24,5">
-      <Grid>
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="*" />
-          <ColumnDefinition Width="Auto" />
-        </Grid.ColumnDefinitions>
-        <TextBlock Text="Windows · dados locais · sem telemetria" Style="{StaticResource Caption}" FontSize="11" />
-        <TextBlock Grid.Column="1" Text="{Binding SavedFileName, StringFormat=Arquivo: {0}}" ToolTip="{Binding SavedPath}" Foreground="{StaticResource Metadata}" FontSize="11" Visibility="{Binding HasSavedPath, Converter={StaticResource BoolVisibility}}" />
-      </Grid>
-    </Border>
   </Grid>
 </Window>
