@@ -15,7 +15,12 @@ public sealed record PlanPointFeedback(
     string Detail,
     bool HasMeasurement,
     bool IsPartial,
-    bool HasPlacementMismatch);
+    bool HasPlacementMismatch)
+{
+    public string? MapLabel { get; init; }
+    public string? Origin { get; init; }
+    public string ListLabel => Origin is null ? ValueLabel : $"{ValueLabel} · {Origin}";
+}
 
 /// <summary>Projeta faixas visuais do RSSI registrado, sem estimar a cobertura entre os pontos.</summary>
 public static class FloorPlanSignalFeedback

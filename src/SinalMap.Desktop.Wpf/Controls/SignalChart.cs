@@ -39,6 +39,23 @@ public sealed class SignalChart : FrameworkElement
         get => (IReadOnlyList<SignalPoint>?)GetValue(PointsProperty);
         set => SetValue(PointsProperty, value);
     }
+    public static readonly DependencyProperty MinimumTimeSecondsProperty = DependencyProperty.Register(nameof(MinimumTimeSeconds),
+        typeof(double), typeof(SignalChart), new FrameworkPropertyMetadata(60d, FrameworkPropertyMetadataOptions.AffectsRender),
+        value => value is double seconds && double.IsFinite(seconds) && seconds > 0);
+    public double MinimumTimeSeconds
+    {
+        get => (double)GetValue(MinimumTimeSecondsProperty);
+        set => SetValue(MinimumTimeSecondsProperty, value);
+    }
+
+    public static readonly DependencyProperty EmptyMessageProperty = DependencyProperty.Register(nameof(EmptyMessage),
+        typeof(string), typeof(SignalChart), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+    public string? EmptyMessage
+    {
+        get => (string?)GetValue(EmptyMessageProperty);
+        set => SetValue(EmptyMessageProperty, value);
+    }
+
     public static readonly DependencyProperty TimeAxisLabelProperty = DependencyProperty.Register(nameof(TimeAxisLabel),
         typeof(string), typeof(SignalChart), new FrameworkPropertyMetadata("Tempo planejado (s)", FrameworkPropertyMetadataOptions.AffectsRender));
     public string TimeAxisLabel
@@ -59,7 +76,7 @@ public sealed class SignalChart : FrameworkElement
         var min = Math.Min(-100d, values.Length == 0 ? -100 : Math.Floor(values.Min() / 10d) * 10);
         var max = Math.Max(-20d, values.Length == 0 ? -20 : Math.Ceiling(values.Max() / 10d) * 10);
         if (UseAdjustedScale && values.Length > 0) { min = Math.Floor((values.Min() - 4) / 5d) * 5; max = Math.Ceiling((values.Max() + 4) / 5d) * 5; }
-        var end = Math.Max(60, points.Count == 0 ? 60 : Math.Ceiling(points.Max(p => p.Seconds) / 10) * 10);
+        var end = Math.Max(MinimumTimeSeconds, points.Count == 0 ? MinimumTimeSeconds : Math.Ceiling(points.Max(p => p.Seconds) / 10) * 10);
         var grid = new Pen(ThemeBrush("ScopeGrid"), 1);
         var stroke = ThemeBrush("ScopeTrace");
         var line = new Pen(stroke, 2.5);
@@ -111,8 +128,9 @@ public sealed class SignalChart : FrameworkElement
         }
         if (values.Length == 0)
         {
-            Label("Nenhuma leitura de sinal disponível", plot.Left + 18, plot.Top + plot.Height / 2 - 10);
-            Label("Aguarde o adaptador ou abra uma coleta salva.", plot.Left + 18, plot.Top + plot.Height / 2 + 12);
+            Label(EmptyMessage ?? "Nenhuma leitura de sinal disponível", plot.Left + 18, plot.Top + plot.Height / 2 - 10);
+            if (EmptyMessage is null)
+                Label("Aguarde o adaptador ou abra uma coleta salva.", plot.Left + 18, plot.Top + plot.Height / 2 + 12);
         }
         if (points.LastOrDefault() is { RssiDbm: { } lastValue } last)
         {

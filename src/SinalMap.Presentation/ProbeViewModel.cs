@@ -9,9 +9,11 @@ namespace SinalMap.Presentation;
 public enum ProbeOperation { Idle, Listing, Collecting, Cancelling, Saving, Opening }
 
 /// <summary>Operações iniciadas na thread da interface; as continuações preservam seu contexto.</summary>
-public sealed class ProbeViewModel : ObservableObject
+public sealed partial class ProbeViewModel : ObservableObject
 {
     private readonly IWifiMonitor wifi;
+    private readonly bool allowLegacyCollection;
+    private readonly Func<string, CancellationToken, Task<SpeedTestResult?>>? readSpeedHistory;
     private readonly ProbeRunner runner;
     private readonly ISessionStore store;
     private readonly Func<string, CancellationToken, Task<ProbeSession>> read;
@@ -44,12 +46,15 @@ public sealed class ProbeViewModel : ObservableObject
     public ProbeViewModel(IWifiMonitor wifi, IIcmpProbe icmp, IProbeClock clock, ISessionStore store,
         Func<string, CancellationToken, Task<ProbeSession>> read, IProbeDialogs dialogs,
         string outputFolder, Func<Exception, string>? describeError = null, IWifiSignalRefresher? signalRefresher = null,
-        INearbyWifiReader? nearbyReader = null)
+        INearbyWifiReader? nearbyReader = null, bool allowLegacyCollection = true,
+        Func<string, CancellationToken, Task<SpeedTestResult?>>? readSpeedHistory = null)
     {
         this.wifi = wifi;
         this.clock = clock;
         this.signalRefresher = signalRefresher;
         this.nearbyReader = nearbyReader;
+        this.allowLegacyCollection = allowLegacyCollection;
+        this.readSpeedHistory = readSpeedHistory;
         runner = new(wifi, icmp, clock);
         this.store = store;
         this.read = read;
@@ -59,8 +64,8 @@ public sealed class ProbeViewModel : ObservableObject
         RefreshCommand = new(RefreshAsync, ShowError, () => CanReplaceSession);
         MonitorCommand = new(() => { StartMonitoring(); return Task.CompletedTask; }, ShowError,
             () => CanReplaceSession && SelectedInterface?.State == WifiConnectionState.Connected);
-        StartCommand = new(StartAsync, ShowError, () => CanReplaceSession && SelectedInterface?.State == WifiConnectionState.Connected &&
-            !string.IsNullOrWhiteSpace(TargetText) && !HasTargetError);
+        StartCommand = new(StartAsync, ShowError, () => allowLegacyCollection && CanReplaceSession &&
+            SelectedInterface?.State == WifiConnectionState.Connected && !string.IsNullOrWhiteSpace(TargetText) && !HasTargetError);
         OpenCommand = new(() => { var path = dialogs.ChooseSessionFile(); return path is null ? Task.CompletedTask : OpenAsync(path); }, ShowError, () => CanReplaceSession);
         CancelCommand = new(() => { Cancel(); return Task.CompletedTask; }, ShowError, () => Operation == ProbeOperation.Collecting && !closing);
         RetrySaveCommand = new(RetrySaveAsync, ShowError, () => !IsBusy && HasPendingSave && !closing);
@@ -69,6 +74,7 @@ public sealed class ProbeViewModel : ObservableObject
             if (dialogs.ConfirmDiscard())
             {
                 pendingSession = null;
+                SetSpeedResult(null);
                 Result = null;
                 Signal = new();
                 Notify(nameof(Signal));
@@ -91,7 +97,8 @@ public sealed class ProbeViewModel : ObservableObject
     public AsyncCommand DiscardCommand { get; }
     public SignalHistoryViewModel Signal { get; private set; } = new();
     public int SelectedTabIndex { get => selectedTabIndex; set => Set(ref selectedTabIndex, value); }
-    public bool HasResult => Result is not null;
+    public bool HasResult => Result is not null || HasSpeedResult;
+    public bool HasLegacyResult => Result is not null;
     public bool HasError => !string.IsNullOrWhiteSpace(Error);
     public bool HasSavedPath => !string.IsNullOrWhiteSpace(SavedPath);
     public bool IsMonitoring => monitoringRequested && !IsBusy && !closing && SelectedInterface?.State == WifiConnectionState.Connected;
@@ -116,7 +123,7 @@ public sealed class ProbeViewModel : ObservableObject
     {
         ProbeOperation.Listing => "Atualizando conexões", ProbeOperation.Collecting => "Coleta em andamento",
         ProbeOperation.Cancelling => "Encerrando a coleta", ProbeOperation.Saving => "Salvando resultado", ProbeOperation.Opening => "Abrindo uma coleta",
-        _ => HasPendingSave ? "Salvamento pendente" : HasError ? "Confira os dados da operação" : HasResult ? "Resultado da coleta" :
+        _ => HasPendingSave ? "Salvamento pendente" : HasError ? "Confira os dados da operação" : HasSpeedResult ? "Histórico de internet" : HasResult ? "Resultado da coleta" :
             IsMonitoring ? "Acompanhando seu Wi-Fi" : "Monitor de Wi-Fi"
     };
     public string OperationLabel => Operation switch
@@ -149,7 +156,7 @@ public sealed class ProbeViewModel : ObservableObject
     {
         get
         {
-            if (SelectedInterface?.State != WifiConnectionState.Connected) return "";
+            if (!allowLegacyCollection || SelectedInterface?.State != WifiConnectionState.Connected) return "";
             var text = TargetText.Trim();
             if (string.IsNullOrEmpty(text)) return "Nenhum gateway IPv4 único disponível. Confira a conexão e atualize as interfaces (F5).";
             if (!IPAddress.TryParse(text, out var address) || address.ToString() != text)
@@ -178,8 +185,18 @@ public sealed class ProbeViewModel : ObservableObject
             Notify(nameof(ActivityDescription));
         }
     }
-    public IReadOnlyList<WifiInterfaceInfo> Interfaces { get => interfaces; private set => Set(ref interfaces, value); }
-    public SessionResultViewModel? Result { get => result; private set { Set(ref result, value); Notify(nameof(HasResult)); } }
+    public IReadOnlyList<WifiInterfaceInfo> Interfaces
+    {
+        get => interfaces;
+        private set
+        {
+            if (!Set(ref interfaces, value)) return;
+            ConnectedInterfaces = value.Where(i => i.State == WifiConnectionState.Connected).ToArray();
+            Notify(nameof(ConnectedInterfaces));
+        }
+    }
+    public IReadOnlyList<WifiInterfaceInfo> ConnectedInterfaces { get; private set; } = [];
+    public SessionResultViewModel? Result { get => result; private set { Set(ref result, value); Notify(nameof(HasResult)); Notify(nameof(HasLegacyResult)); } }
 
     public Task RefreshAsync()
     {
@@ -189,11 +206,12 @@ public sealed class ProbeViewModel : ObservableObject
             Status = "Consultando interfaces Wi-Fi…";
             var previous = SelectedInterface?.Id;
             Interfaces = await wifi.ListInterfacesAsync(token);
-            var connected = Interfaces.Where(i => i.State == WifiConnectionState.Connected).ToArray();
-            SelectedInterface = connected.SingleOrDefault(i => i.Id == previous) ?? (connected.Length == 1 ? connected[0] : null);
-            Status = connected.Length switch
+            var connected = ConnectedInterfaces;
+            SelectedInterface = connected.SingleOrDefault(i => i.Id == previous) ?? (connected.Count == 1 ? connected[0] : null);
+            Status = connected.Count switch
             {
                 0 => "Nenhuma interface Wi-Fi conectada. Conecte pelo Windows e atualize a lista.",
+                1 when !allowLegacyCollection => "Wi-Fi selecionado. Abra Site survey para medir na planta.",
                 1 => "Interface conectada selecionada. O teste usará o gateway do Wi-Fi; a pasta será escolhida ao terminar.",
                 _ => "Selecione explicitamente uma das interfaces Wi-Fi conectadas."
             };
@@ -202,7 +220,7 @@ public sealed class ProbeViewModel : ObservableObject
 
     public Task StartAsync()
     {
-        if (!CanReplaceSession) return Task.CompletedTask;
+        if (!allowLegacyCollection || !CanReplaceSession) return Task.CompletedTask;
         return RunOperationAsync(ProbeOperation.Collecting, async token =>
         {
             var selected = SelectedInterface;
@@ -223,6 +241,7 @@ public sealed class ProbeViewModel : ObservableObject
             catch (ArgumentException) { throw new ArgumentException("Use um IPv4 unicast; loopback, multicast, broadcast e endereço zero não são aceitos."); }
             monitoringRequested = false;
             Result = null;
+            SetSpeedResult(null);
             SavedPath = "";
             SelectedTabIndex = 1;
             Signal.Begin();
@@ -262,8 +281,20 @@ public sealed class ProbeViewModel : ObservableObject
         return RunOperationAsync(ProbeOperation.Opening, async token =>
         {
             Status = "Abrindo e analisando o JSON local…";
+            if (readSpeedHistory is not null && await readSpeedHistory(path, token) is { } speed)
+            {
+                Result = null;
+                SetSpeedResult(speed);
+                monitoringRequested = false;
+                Signal.Load(speed);
+                SelectedTabIndex = 6;
+                SavedPath = Path.GetFullPath(path);
+                Status = "Resultado de velocidade aberto. O arquivo original foi preservado.";
+                return;
+            }
             var session = await read(path, token);
             var loaded = new SessionResultViewModel(session);
+            SetSpeedResult(null);
             Result = loaded;
             monitoringRequested = false;
             Signal.Load(session);
@@ -300,9 +331,11 @@ public sealed class ProbeViewModel : ObservableObject
         monitoringRequested = true;
         ClearConnectedNetwork();
         Result = null;
+        SetSpeedResult(null);
         SavedPath = "";
         SelectedTabIndex = 0;
         Status = SelectedInterface?.State == WifiConnectionState.Connected ?
+            !allowLegacyCollection ? "Monitor local ativo. Abra a planta para medir nos pontos." :
             "Sinal da interface selecionada, sem ICMP e sem gravação. Inicie uma medição para salvar uma sessão de 60 s." :
             Interfaces.Any(i => i.State == WifiConnectionState.Connected) ? "Selecione uma interface Wi-Fi conectada." :
             "Nenhuma interface Wi-Fi conectada. Conecte pelo Windows e atualize a lista.";
@@ -326,6 +359,11 @@ public sealed class ProbeViewModel : ObservableObject
         monitoringTask = MonitorAfterAsync(monitoringTask, selected.Id, cancellation);
     }
 
+    internal event Action<long, WifiSnapshot>? MonitorReading;
+    internal event Action<NearbyWifiSnapshot>? NearbyReading;
+    internal long ReadingSequence { get; private set; }
+    internal long MonitorClockFrequency => clock.Frequency;
+
     private async Task MonitorAfterAsync(Task previous, Guid id, CancellationTokenSource cancellation)
     {
         using (cancellation)
@@ -343,6 +381,7 @@ public sealed class ProbeViewModel : ObservableObject
                 while (true)
                 {
                     var started = clock.Capture();
+                    var sequence = ++ReadingSequence;
                     WifiSnapshot snapshot;
                     try { snapshot = await wifi.ReadAsync(id, token); }
                     catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
@@ -355,6 +394,7 @@ public sealed class ProbeViewModel : ObservableObject
                     UpdateConnectedNetwork(snapshot);
                     Nearby.DescribeConnection(snapshot);
                     Signal.AcceptPreview(snapshot, clock.ElapsedSince(began.MonotonicTicks));
+                    MonitorReading?.Invoke(sequence, snapshot);
                     var remaining = ProbeOptions.Interval - clock.ElapsedSince(started.MonotonicTicks);
                     await Task.Delay(remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero, token);
                 }
@@ -382,6 +422,7 @@ public sealed class ProbeViewModel : ObservableObject
                 { value = new(id, clock.Capture().Utc, [], [new(IssueKind.AdapterError, "Redes próximas", "Não foi possível consultar o cache BSS.")]); }
                 token.ThrowIfCancellationRequested();
                 Nearby.Accept(value);
+                NearbyReading?.Invoke(value);
                 await Task.Delay(TimeSpan.FromSeconds(5), token);
             }
         }

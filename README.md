@@ -7,28 +7,36 @@
 
 A marca combina o símbolo de localização e Wi-Fi com o logotipo **SinalMap — Diagnóstico de Wi-Fi**. A [atualização da identidade visual](docs/identidade-visual.md) aplica o azul da marca à interface e incorpora o símbolo ao ícone do executável. Essa identidade visual integra a versão 1.2.2.
 
-**SinalMap 1.2.2** — aplicativo open source de monitoramento e coleta Wi-Fi para Windows. Inclui planta da loja com medições por ponto, janela WPF e console, com Native Wi-Fi API, ICMP, JSON local e análise descritiva.
+**SinalMap 1.3.0** — aplicativo open source de site survey Wi-Fi para Windows. Inclui monitoramento ao vivo, medições de RSSI por ponto na planta, comparação entre rodadas e console para coleta ICMP.
 
 A documentação do projeto é mantida em **português brasileiro**. A versão em inglês será preparada em uma etapa futura.
 
-O objetivo é inspecionar os dados fornecidos pelo Windows e pelos drivers sem inventar medições. A janela permite acompanhar o sinal, salvar coletas e relacioná-las a posições marcadas manualmente em uma foto da planta. As cores representam as medições nos pontos; não há estimativa entre eles ou mapa de calor.
+O objetivo é inspecionar os dados fornecidos pelo Windows e pelos drivers sem inventar medições. A janela acompanha o sinal, mostra os valores medidos nas posições marcadas e abre coletas históricas. As cores representam a potência observada em cada ponto.
+
+## Levantamento na planta
+
+Abra **Site survey · Planta**, importe uma imagem ou abra o projeto. Marque o roteador e os locais que precisam de verificação. Vá até cada ponto e use **Medir sinal** (Ctrl+M). O monitor fornece dez novas leituras de RSSI, sem teste de internet, ICMP ou gravação. Esc cancela e Ctrl+N seleciona o próximo ponto pendente.
+
+A meta inicial de −67 dBm é uma referência ajustável. O painel mostra o progresso e permite revisar primeiro os pontos com menor média. Em **Resumo**, defina uma referência e compare a rodada seguinte ponto a ponto. As vistas **Meta** e **Diferença** aplicam essas leituras à planta. Consulte o [guia do levantamento em campo](docs/levantamento.md) para interpretar os resultados e testar o fluxo.
+
+Use **Abrir coleta** para consultar JSONs históricos, inclusive arquivos do teste experimental de internet. O console continua disponível para coletas ICMP.
 
 ## Baixar e abrir no Windows
 
-Baixe **[SinalMap-v1.2.2-win-x64.exe](https://github.com/marcosmaldonadoo/SinalMap/releases/download/v1.2.2/SinalMap-v1.2.2-win-x64.exe)** na [release v1.2.2](https://github.com/marcosmaldonadoo/SinalMap/releases/tag/v1.2.2) e abra o arquivo. A aplicação gráfica é um executável único e portátil, com .NET incluído; não exige extrair um ZIP, manter DLLs ao lado ou instalar SDK/runtime separadamente.
+Baixe **[SinalMap-v1.3.0-win-x64.exe](https://github.com/marcosmaldonadoo/SinalMap/releases/download/v1.3.0/SinalMap-v1.3.0-win-x64.exe)** na [release v1.3.0](https://github.com/marcosmaldonadoo/SinalMap/releases/tag/v1.3.0) e abra o arquivo. A aplicação gráfica é um executável único e portátil, com .NET incluído; não exige extrair um ZIP, manter DLLs ao lado ou instalar SDK/runtime separadamente.
 
-O pacote **SinalMap-Console-v1.2.2-win-x64.zip** contém a ferramenta de linha de comando e continua exigindo a extração de toda a pasta. Os downloads são para Windows x64, sem instalador ou assinatura digital. Os [passos de uso](docs/como-executar.md), as [notas da versão](docs/releases/v1.2.2.md) e o [guia da planta](docs/planta-pontos-medicao.md) detalham o escopo e os limites.
+O pacote **SinalMap-Console-v1.3.0-win-x64.zip** contém a ferramenta de linha de comando e deve ser extraído antes do uso. Os downloads são para Windows x64, sem assinatura digital. Consulte os [passos de uso](docs/como-executar.md), as [notas da versão](docs/releases/v1.3.0.md) e o [guia de campo](docs/levantamento.md).
 
 A primeira aba **Redes e canais** mostra anúncios próximos em 2,4/5 GHz e uma sugestão informativa de canal. Consulte as [fontes, critérios e limites da comparação](docs/redes-canais.md).
 
-A revisão em desenvolvimento aplica um [tema escuro compartilhado](docs/tema-escuro.md) às telas de monitoramento, análise, planta e confirmação. Essa revisão ainda não faz parte dos downloads 1.2.2 acima.
+O tema escuro está disponível nas telas de monitoramento, análise e levantamento.
 
 ## Pré-requisitos
 
 - SDK **.NET 10** estável. `global.json` aceita versões estáveis da linha 10.0 a partir de 10.0.100.
 - Windows com adaptador Wi-Fi conectado, driver instalado e serviço **WLAN AutoConfig / WlanSvc** em execução para a coleta real. O alvo inicial de validação é Windows 11 x64.
 - Permissão de localização quando exigida pelo Windows para consultar SSID/BSSID. `ERROR_ACCESS_DENIED` é registrado com orientação; executar como administrador não substitui consentimento.
-- Um **IPv4 de destino autorizado** para a coleta com ICMP, preferencialmente o gateway dessa rede. A janela sugere o gateway IPv4 da interface selecionada; o console exige `--target`. Não há destino externo padrão nem resolução DNS. O monitoramento de RSSI dispensa destino.
+- Um **IPv4 de destino autorizado** para a coleta com ICMP, preferencialmente o gateway dessa rede. Informe o endereço no console com `--target`. A janela de levantamento usa consultas Wi-Fi locais.
 
 Domain, Application, Presentation e os testes simulados também compilam em Linux. O console recusa coleta nativa fora do Windows; WPF executa somente em Windows. A infraestrutura usa `net10.0` com verificação de plataforma em execução para permitir testar o código de adaptação sem carregar DLLs do Windows.
 
@@ -52,49 +60,21 @@ Para preparar o executável único, o ZIP do console e os hashes SHA-256 no Wind
 ./scripts/Publish-Release.ps1
 ```
 
-Os downloads ficam em `artifacts/releases/1.2.2/`, fora do controle de versão. O script verifica que a publicação WPF produziu somente um `.exe`, sem arquivos de suporte externos, e recusa sobrescrever downloads existentes; use `-ArtifactRoot` para gerar em outra pasta. O perfil `src/SinalMap.Desktop.Wpf/Properties/PublishProfiles/Portable-win-x64.pubxml` usa publicação autocontida, bibliotecas nativas incluídas, compressão e nenhuma remoção de código por trimming. O CI também verifica essa distribuição no Windows.
+Os downloads ficam em `artifacts/releases/1.3.0/`, fora do controle de versão. O script verifica que a publicação WPF produziu somente um `.exe`, sem arquivos de suporte externos, e recusa sobrescrever downloads existentes; use `-ArtifactRoot` para gerar em outra pasta. O perfil `src/SinalMap.Desktop.Wpf/Properties/PublishProfiles/Portable-win-x64.pubxml` usa publicação autocontida, bibliotecas nativas incluídas, compressão e nenhuma remoção de código por trimming. O CI também verifica essa distribuição no Windows.
 
-## Abrir a janela técnica no Windows
-
-Esta seção descreve a interface distribuída na versão 1.2.2.
+## Janela gráfica a partir do código
 
 ```powershell
 dotnet run --project src/SinalMap.Desktop.Wpf -c Release
 ```
 
-Ao abrir a janela, a aba **Redes e canais** mostra as redes próximas em cache, separadas em 2,4 e 5 GHz. O aplicativo seleciona automaticamente a única interface Wi-Fi conectada; se houver várias, deixe somente a interface de medição conectada e pressione `F5`. O seletor manual foi retirado da janela nesta revisão. A aba **Sinal** acompanha o RSSI aproximadamente uma vez por segundo, sem iniciar teste, enviar ICMP ou gravar arquivo. Seu gráfico mantém até 60 leituras da janela recente de 60 s; o horário indica a resposta da consulta do Windows, não uma garantia de nova recepção pelo rádio.
+**Redes e canais** mostra anúncios em cache. **Sinal** acompanha até 60 leituras recentes de RSSI em dBm. Passe o mouse sobre o gráfico ou use as setas com o gráfico em foco para inspecionar as leituras. O monitor solicita varreduras a cada 5 s e identifica as ocorrências em **Detalhes e diagnóstico**.
 
-O campo **Rede conectada · SSID**, na coluna lateral, mostra o nome retornado pelo Windows nas mesmas consultas do monitor e da coleta. Trocas de rede e desconexões atualizam esse campo; quando o Windows não fornece um nome textual, ele fica indisponível. Ao analisar um JSON, o campo indica **Monitor pausado**, sem apresentar a rede do arquivo como conexão atual.
+**Site survey · Planta** abre o levantamento. Use **Conexão** para selecionar um adaptador quando houver mais de um conectado. O projeto `*.sinalmap-planta.json` salva a imagem, as marcações e os vínculos históricos. As medições da rodada atual ficam em memória. Consulte o [guia de campo](docs/levantamento.md).
 
-A janela solicita uma **varredura Wi-Fi a cada 5 segundos**, também durante o teste de 60 s, e prioriza o RSSI da consulta em tempo real para conexões de enlace único não MLO. Isso corrige o caso observado neste adaptador, em que somente consultar repetidamente mantinha o RSSI estático. Varreduras podem aumentar a latência; a tela, o resumo e o JSON registram essa condição. A confirmação de conclusão é acompanhada separadamente do pedido. Consulte o [diagnóstico e os limites da correção](docs/correcao-rssi-estatico.md).
+**Abrir coleta** (Ctrl+O) abre um arquivo já gravado. **Ao vivo** (Ctrl+L) volta ao monitor. F5 atualiza a lista de interfaces. Se a janela ficar branca por uma falha de aceleração gráfica, use a opção `--software-rendering` descrita no [guia de execução](docs/como-executar.md).
 
-Na revisão local em desenvolvimento, clique em **Coletar por 60 segundos**: o destino é o gateway IPv4 da interface Wi-Fi informado pelo Windows, exibido sem edição e reconsultado antes do teste. Sem um único gateway válido, a coleta fica bloqueada; o monitor continua disponível. Ao terminar, escolha a pasta onde salvar o JSON. O nome do arquivo é gerado automaticamente, sem sobrescrever arquivos existentes. Cancelar a escolha mantém o resultado em memória. A pasta anterior serve somente como localização inicial do seletor. As abas de resumo, tabela, contexto e ocorrências aparecem quando há um resultado. Esse fluxo ainda não integra a release pública v1.2.2.
-
-O valor de sinal vem do adaptador, por exemplo `−60 dBm`; ele não é fixado nem convertido de porcentagem. Leituras ausentes ficam indisponíveis e interrompem a linha. Ao abrir um JSON, o mesmo gráfico mostra o histórico salvo. Consulte os [critérios do sinal ao vivo](docs/sinal-ao-vivo.md).
-
-O monitor pausa antes de uma coleta ou da abertura de arquivo. O resultado fica em **HISTÓRICO** ao terminar; use **Ao vivo** (`Ctrl+L`) para voltar ao monitoramento sem teste. Durante a coleta, o RSSI é exibido assim que a consulta Wi-Fi termina, sem aguardar a resposta ICMP; somente a amostra completa é persistida.
-
-A interface destaca a última leitura, os extremos registrados e a quantidade de posições com RSSI. A régua de dBm acompanha o mesmo valor real do visor; quando falta RSSI, o visor mostra um traço e a régua fica sem marcador. Ela não converte qualidade percentual nem atribui uma classificação de cobertura. Passe o mouse sobre o gráfico para consultar o tempo e o valor de cada posição. Com o gráfico em foco, use `←`/`→`, `Home` e `End`; `Esc` encerra a seleção por teclado. O indicador distingue coleta ao vivo de histórico; **Detalhes e diagnóstico** reúne fontes, varreduras e ocorrências. Uma nova coleta ou um novo histórico volta à leitura principal; as atualizações por amostra preservam a posição de inspeção. Os comandos de iniciar e cancelar permanecem acessíveis enquanto a configuração e o conteúdo da aba rolam em janelas menores. A tabela mantém posição, RSSI e RTT fixos durante a rolagem horizontal e permite copiar a seleção com `Ctrl+C`.
-
-Cancelar ou fechar durante a coleta solicita cancelamento e abre a escolha da pasta para salvar a sessão parcial. Se você cancelar a escolha ou a gravação falhar, a janela mantém a sessão em memória e bloqueia sua substituição e o fechamento. Use **Escolher onde salvar…** para tentar novamente. Descartar uma sessão não salva exige confirmação explícita. Encerramento forçado ainda pode perder esses dados.
-
-Use **Abrir coleta** (`Ctrl+O`) para analisar um arquivo existente sem iniciar ICMP; `F5` atualiza as interfaces. O [roteiro WPF](docs/validacao-wpf.md) informa o estado das verificações e as limitações do piloto.
-
-Se a janela ficar branca por uma falha de aceleração gráfica, a revisão atual oferece uma alternativa somente para esse processo:
-
-```powershell
-dotnet run --project src/SinalMap.Desktop.Wpf -c Release -- --software-rendering
-```
-
-Essa opção usa renderização por software e não modifica configurações do Windows.
-
-## Planta da loja e medições por ponto
-
-No botão **Planta da loja**, importe um PNG/JPEG, marque o roteador, crie e nomeie pontos e use **Medir neste ponto · 60 s**. Leve o notebook até a posição selecionada antes de iniciar. O projeto `*.sinalmap-planta.json` inclui a imagem e as marcações, preservando o vínculo de cada ponto com seu JSON original. Consulte o [guia e os limites da planta](docs/planta-pontos-medicao.md). Abra cada projeto em uma única instância por vez para evitar substituir alterações de outra cópia.
-
-Os pontos mostram cores e valores do RSSI real, com legenda em dBm, leitura temporária **Ao vivo** durante a coleta e média da última sessão salva ao terminar. Posições não medidas e dados indisponíveis ficam neutros. As cores representam apenas os pontos observados, sem estimar a cobertura entre eles.
-
-## Executar no Windows
+## Console no Windows
 
 ```powershell
 # 1. Consultar GUIDs e estados das interfaces Wi-Fi.

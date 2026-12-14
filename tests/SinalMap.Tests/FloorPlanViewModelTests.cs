@@ -8,6 +8,198 @@ namespace SinalMap.Tests;
 public sealed class FloorPlanViewModelTests
 {
     [Fact]
+    public async Task Survey_uses_only_fresh_samples_guides_revisits_and_never_saves_results()
+    {
+        var h = new Harness(allowLegacyCollection: false);
+        h.Wifi.Gateway = null;
+        await ConfigurePlanAsync(h, prepareProbe: true);
+        Assert.False(h.Probe.StartCommand.CanExecute(null));
+        Assert.False(h.Model.MeasureCommand.CanExecute(null));
+        var vm = h.Model;
+        var first = vm.SelectedPointId;
+        var level = -95;
+        h.Wifi.OnRead = async (_, id, token) =>
+        {
+            var sample = TestData.Wifi(h.Clock, id) with { RssiDbm = level, RssiSource = "WlanQueryInterface:rssi" };
+            await Task.Delay(10, token);
+            h.Clock.Advance(TimeSpan.FromSeconds(1));
+            return sample;
+        };
+        try
+        {
+            h.Probe.StartMonitoring();
+            level = -69;
+            await vm.SurveyAsync();
+            Assert.Equal(1, vm.SurveyCount);
+            Assert.Contains("−69,0", vm.SelectedPointResult);
+            Assert.Contains("Abaixo da meta", vm.SelectedPointResult);
+            await vm.ReviewCommand.ExecuteAsync();
+            Assert.Equal(5, vm.PointFilterIndex);
+            Assert.Single(vm.VisiblePointFeedback);
+            vm.FilterMap = true;
+            Assert.Single(vm.MapPoints);
+            vm.SurveyGoalIndex = 2;
+            Assert.Empty(vm.VisiblePointFeedback);
+            Assert.Empty(vm.MapPoints);
+            Assert.Contains("Na meta", vm.SelectedPointResult);
+            level = -61;
+            await vm.SurveyAsync();
+            Assert.Contains("+8,0 dB", vm.SelectedPointResult);
+            var previous = vm.SelectedPointResult;
+            var pending = vm.SurveyAsync();
+            Assert.True(vm.IsSurveying);
+            Assert.Single(vm.MapPoints);
+            Assert.False(vm.CanEdit);
+            await vm.StopSurveyCommand.ExecuteAsync();
+            await pending;
+            Assert.Equal(previous, vm.SelectedPointResult);
+            Assert.Empty(h.Icmp.Invocations);
+            Assert.Equal(0, h.Projects.SaveCalls);
+            await vm.AddPointCommand.ExecuteAsync();
+            vm.Place(new(.3, .7));
+            var second = vm.SelectedPointId;
+            vm.SelectedPointId = first;
+            Assert.Equal(50, vm.SurveyProgress);
+            await vm.NextSurveyCommand.ExecuteAsync();
+            Assert.Equal(second, vm.SelectedPointId);
+            await vm.MarkRouterCommand.ExecuteAsync();
+            vm.Place(new(.1, .8));
+            Assert.Equal(0, vm.SurveyCount);
+            Assert.True(vm.PointFeedback[0].HasPlacementMismatch);
+            Assert.True(await vm.SaveAsync());
+            Assert.Empty(h.Projects.Saved[^1].Measurements);
+            h.Dialogs.ProjectPath = h.Dialogs.SavePath;
+            await vm.OpenAsync();
+            Assert.DoesNotContain(vm.PointFeedback, p => p.HasMeasurement);
+        }
+        finally { await h.Probe.RequestCloseAsync(); }
+    }
+
+    [Fact]
+    public async Task Reference_guides_revisits_and_explains_changes_in_network_or_point()
+    {
+        var h = new Harness(allowLegacyCollection: false);
+        await ConfigurePlanAsync(h, prepareProbe: true);
+        var vm = h.Model;
+        var first = vm.SelectedPointId;
+        var level = -72;
+        var ap = "02:00:00:00:00:01";
+        h.Wifi.OnRead = async (_, id, token) =>
+        {
+            await Task.Delay(5, token);
+            h.Clock.Advance(TimeSpan.FromSeconds(1));
+            return TestData.Wifi(h.Clock, id, bssid: ap) with
+            {
+                RssiDbm = level,
+                RssiSource = "WlanQueryInterface:rssi"
+            };
+        };
+
+        try
+        {
+            await vm.SurveyAsync();
+            await vm.AddPointCommand.ExecuteAsync();
+            vm.Place(new(.3, .7));
+            var second = vm.SelectedPointId;
+            await vm.SurveyAsync();
+            await vm.SetSurveyReferenceCommand.ExecuteAsync();
+            Assert.Equal("Referência · 2 pontos", vm.SurveyReferenceSummary);
+            Assert.Equal(0, vm.SurveyProgress);
+            vm.MapModeIndex = 1;
+            Assert.All(vm.MapPointFeedback, p => Assert.Equal("A revisitar", p.MapLabel));
+            vm.MapModeIndex = 2;
+            Assert.All(vm.MapPointFeedback, p => Assert.Equal("A revisitar", p.MapLabel));
+            Assert.All(vm.SurveyReviewRows, row =>
+            {
+                Assert.Equal(-72, row.ReferenceDbm);
+                Assert.Null(row.CurrentDbm);
+                Assert.Null(row.DifferenceDb);
+                Assert.Equal("A revisitar", row.Status);
+            });
+
+            await vm.NextSurveyCommand.ExecuteAsync();
+            Assert.Equal(first, vm.SelectedPointId);
+            level = -64;
+            await vm.SurveyAsync();
+            var row = vm.SurveyReviewRows[0];
+            Assert.Equal(8, row.DifferenceDb);
+            Assert.Equal("+8,0 dB", vm.MapPointFeedback[0].MapLabel);
+            Assert.Equal(50, vm.SurveyProgress);
+            Assert.Equal(10, row.ReferenceReadings.Count);
+            Assert.Equal(10, row.CurrentReadings.Count);
+            Assert.All(row.CurrentReadings, reading => Assert.Equal(-64, reading.RssiDbm));
+            Assert.Equal("Na meta", row.Status);
+            await vm.NextSurveyCommand.ExecuteAsync();
+            Assert.Equal(second, vm.SelectedPointId);
+            ap = "02:00:00:00:00:02";
+            await vm.SurveyAsync();
+            row = vm.SurveyReviewRows[1];
+            Assert.Null(row.DifferenceDb);
+            Assert.Equal(-64, row.CurrentDbm);
+            Assert.Equal("Conexão diferente", row.Status);
+            Assert.Equal(SignalVisualBand.Unavailable, vm.MapPointFeedback[1].Band);
+            Assert.False(vm.NextSurveyCommand.CanExecute(null));
+
+            await vm.MovePointCommand.ExecuteAsync();
+            vm.Place(new(.4, .8));
+            Assert.Equal("Posição alterada", vm.SurveyReviewRows[1].Status);
+            Assert.True(vm.NextSurveyCommand.CanExecute(null));
+            await vm.SurveyAsync();
+            Assert.Equal("Ponto deslocado", vm.SurveyReviewRows[1].Status);
+            Assert.Null(vm.SurveyReviewRows[1].DifferenceDb);
+
+            Assert.True(vm.RemoveSelectedPoint(second!.Value));
+            Assert.Equal(first, vm.SelectedPointId);
+            Assert.Single(vm.SurveyReviewRows);
+            Assert.Equal(0, h.Projects.SaveCalls);
+            await vm.SaveAsync();
+            Assert.Empty(h.Projects.Saved[^1].Measurements);
+            h.Dialogs.ProjectPath = h.Dialogs.SavePath;
+            await vm.OpenAsync();
+            Assert.False(vm.HasSurveyReference);
+            Assert.Equal(0, vm.MapModeIndex);
+            Assert.All(vm.SurveyReviewRows, row => Assert.Null(row.ReferenceDbm));
+        }
+        finally { await h.Probe.RequestCloseAsync(); }
+    }
+
+    [Theory]
+    [InlineData("roaming")]
+    [InlineData("source")]
+    [InlineData("missing")]
+    [InlineData("channel")]
+    [InlineData("adapter")]
+    public async Task Survey_rejects_inconsistent_or_unavailable_readings(string reason)
+    {
+        var h = new Harness(allowLegacyCollection: false);
+        await ConfigurePlanAsync(h, prepareProbe: true);
+        h.Wifi.OnRead = async (index, id, token) =>
+        {
+            await Task.Delay(10, token);
+            h.Clock.Advance(TimeSpan.FromSeconds(1));
+            var sample = TestData.Wifi(h.Clock, id) with { RssiSource = "WlanQueryInterface:rssi" };
+            return index == 0 ? sample : reason switch
+            {
+                "roaming" => sample with { Bssid = "02:00:00:00:00:02" },
+                "source" => sample with { RssiSource = "quality" },
+                "channel" => sample with { Channel = 11 },
+                "adapter" => sample with { InterfaceId = Guid.NewGuid() },
+                _ => sample with { RssiDbm = null }
+            };
+        };
+        try
+        {
+            await h.Model.SurveyAsync();
+            Assert.Equal(0, h.Model.SurveyCount);
+            Assert.False(h.Model.IsSurveying);
+            Assert.False(Assert.Single(h.Model.PointFeedback).HasMeasurement);
+            Assert.True(h.Probe.IsMonitoring);
+            Assert.Contains("repita", h.Model.Status, StringComparison.OrdinalIgnoreCase);
+        }
+        finally { await h.Probe.RequestCloseAsync(); }
+    }
+
+    [Fact]
     public async Task Cancelled_result_folder_keeps_the_original_point_until_a_successful_save()
     {
         var h = new Harness();
@@ -213,6 +405,95 @@ public sealed class FloorPlanViewModelTests
     }
 
     [Fact]
+    public async Task Multiple_marks_follow_the_saved_route_after_reordering()
+    {
+        var h = new Harness(allowLegacyCollection: false);
+        await ConfigurePlanAsync(h);
+        var vm = h.Model;
+        var first = vm.SelectedPointId!.Value;
+
+        await vm.AddRouteCommand.ExecuteAsync();
+        vm.Place(new(.2, .6));
+        Assert.True(vm.IsPlacing);
+        var second = vm.SelectedPointId!.Value;
+        vm.Place(new(.3, .6));
+        var third = vm.SelectedPointId!.Value;
+        vm.CancelPlacement();
+        Assert.False(vm.IsPlacing);
+
+        await vm.MoveEarlierCommand.ExecuteAsync();
+        Assert.Equal(new[] { first, third, second }, vm.Points.Select(p => p.Id));
+        Assert.Equal(2, vm.SelectedPointFeedback!.Number);
+        await vm.NextSurveyCommand.ExecuteAsync();
+        Assert.Equal(second, vm.SelectedPointId);
+        Assert.False(vm.MoveLaterCommand.CanExecute(null));
+        Assert.True(await vm.SaveAsync());
+        h.Dialogs.ProjectPath = h.Dialogs.SavePath;
+        await vm.OpenAsync();
+        Assert.Equal(new[] { first, third, second }, vm.Points.Select(p => p.Id));
+        Assert.Empty(h.Projects.Saved[^1].Measurements);
+    }
+
+    [Fact]
+    public async Task Walk_records_observed_access_point_transitions_without_inferring_roaming_across_gaps()
+    {
+        var h = new Harness(allowLegacyCollection: false);
+        await ConfigurePlanAsync(h, prepareProbe: true);
+        var walk = h.Model.Walk;
+        var observed = Signal();
+        h.Wifi.OnRead = async (index, id, token) =>
+        {
+            if (index >= 8)
+            {
+                observed.TrySetResult();
+                await Task.Delay(Timeout.Infinite, token);
+            }
+
+            await Task.Delay(5, token);
+            h.Clock.Advance(TimeSpan.FromSeconds(index == 7 ? 5 : 1));
+            var sample = TestData.Wifi(h.Clock, id) with { RssiSource = "WlanQueryInterface:rssi" };
+            return index switch
+            {
+                2 => sample with { Bssid = "02:00:00:00:00:02" },
+                3 => sample with { State = WifiConnectionState.Disconnected, Bssid = null },
+                4 => sample with { State = WifiConnectionState.Unavailable, Bssid = null,
+                    Issues = [new(IssueKind.NativeError, "Consulta", "Simulado", 5)] },
+                5 => sample with { Bssid = "02:00:00:00:00:03" },
+                6 => sample with { SsidHex = "616263" },
+                7 => sample with { SsidHex = "616263", Bssid = "02:00:00:00:00:04" },
+                _ => sample
+            };
+        };
+
+        try
+        {
+            await walk.StartCommand.ExecuteAsync();
+            await observed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await walk.StopCommand.ExecuteAsync();
+
+            Assert.Equal(new[]
+            {
+                AccessPointEventKind.Initial,
+                AccessPointEventKind.AccessPointChanged,
+                AccessPointEventKind.Disconnected,
+                AccessPointEventKind.Unavailable,
+                AccessPointEventKind.Recovered,
+                AccessPointEventKind.NetworkChanged,
+                AccessPointEventKind.ObservationGap
+            }, walk.Events.Reverse().Select(e => e.Kind));
+            Assert.Contains("(5)", walk.Events.Single(e => e.Kind == AccessPointEventKind.Unavailable).Details);
+            Assert.False(walk.IsActive);
+            Assert.Equal(0, h.Projects.SaveCalls);
+            Assert.Empty(h.Icmp.Invocations);
+            Assert.True(await h.Model.SaveAsync());
+            h.Dialogs.ProjectPath = h.Dialogs.SavePath;
+            await h.Model.OpenAsync();
+            Assert.Empty(walk.Events);
+        }
+        finally { await h.Probe.RequestCloseAsync(); }
+    }
+
+    [Fact]
     public async Task Import_router_and_points_form_a_manual_placement_without_collecting()
     {
         var h = new Harness();
@@ -336,6 +617,7 @@ public sealed class FloorPlanViewModelTests
         Assert.False(h.Probe.HasPendingSave);
         Assert.Equal(60, h.Icmp.Invocations.Count);
         Assert.False(h.Model.CanMovePoint);
+        Assert.False(h.Model.RemoveSelectedPoint(point.Id));
     }
 
     [Fact]
@@ -684,6 +966,7 @@ public sealed class FloorPlanViewModelTests
 
     private sealed class Harness
     {
+        public ManualClock Clock { get; } = new();
         public FakeWifi Wifi { get; }
         public FakeIcmp Icmp { get; }
         public SessionStore Sessions { get; } = new();
@@ -693,14 +976,14 @@ public sealed class FloorPlanViewModelTests
         public ProbeDialogs ProbeDialogs { get; } = new();
         public ProbeViewModel Probe { get; }
         public FloorPlanViewModel Model { get; }
-        public Harness()
+        public Harness(bool allowLegacyCollection = true)
         {
-            var clock = new ManualClock();
+            var clock = Clock;
             Wifi = new(clock);
             Wifi.OnRead = (_, id, _) => Task.FromResult(TestData.Wifi(clock, id) with { RssiSource = "WlanQueryInterface:rssi" });
             Icmp = new(clock);
             Probe = new(Wifi, Icmp, clock, Sessions, (_, _) => TestData.Session(), ProbeDialogs,
-                Path.Combine(Path.GetTempPath(), "sinalmap-plan-simulated"));
+                Path.Combine(Path.GetTempPath(), "sinalmap-plan-simulated"), allowLegacyCollection: allowLegacyCollection);
             Model = new(Probe, Projects, Dialogs, Images);
         }
     }

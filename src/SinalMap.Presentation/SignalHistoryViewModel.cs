@@ -12,6 +12,7 @@ public sealed class SignalHistoryViewModel : ObservableObject
     private readonly SortedDictionary<int, ProbeSample> samples = [];
     private bool collecting;
     private bool preview;
+    private bool timed;
     private int previewSequence;
     private int historyRevision;
     public int HistoryRevision => historyRevision;
@@ -35,7 +36,7 @@ public sealed class SignalHistoryViewModel : ObservableObject
     public int ProcessedPositions => samples.Values.Count(s => s.Disposition != SlotDisposition.CancelledBeforeDispatch);
     public double ProgressValue => Math.Clamp(ProcessedPositions * 100d / ProbeOptions.SampleCount, 0, 100);
     public string ProgressLabel => $"{ProcessedPositions} de {ProbeOptions.SampleCount} posições processadas";
-    public string TimeAxisLabel => preview ? "Janela recente (s)" : "Tempo planejado (s)";
+    public string TimeAxisLabel => preview ? "Janela recente (s)" : timed ? "Tempo decorrido (s)" : "Tempo planejado (s)";
     public string Heading => preview ? "Sinal da interface selecionada" : collecting ? "Sinal atual" : "Última leitura registrada";
     public string StateLabel => preview ? "MONITORANDO" : collecting ? "COLETANDO" : points.Count > 0 ? "HISTÓRICO" : "AGUARDANDO";
     public string Minimum => DescribeExtreme(minimum: true);
@@ -57,7 +58,7 @@ public sealed class SignalHistoryViewModel : ObservableObject
     };
     public string Position => latest is null ? "Aguardando a primeira leitura do adaptador" : preview ?
         $"Resposta do Windows às {latest.Wifi!.CompletedAt.Utc.ToLocalTime():HH:mm:ss}" :
-        $"Posição {latest.Sequence} · {latest.PlannedOffset.TotalSeconds.ToString("N1", CultureInfo.GetCultureInfo("pt-BR"))} s planejados";
+        $"Posição {latest.Sequence} · {latest.PlannedOffset.TotalSeconds.ToString("N1", CultureInfo.GetCultureInfo("pt-BR"))} s {(timed ? "decorridos" : "planejados")}";
     public string ReadingStatus => Rssi(latest) is not null ?
         (latest!.Wifi!.RssiSource == "WlanQueryInterface:rssi" ? "Consulta RSSI do Windows · compatibilidade" : "RSSI da consulta em tempo real · enlace único") :
         latest is null ? "Atualização aproximadamente a cada segundo, conforme o driver." :
@@ -81,6 +82,7 @@ public sealed class SignalHistoryViewModel : ObservableObject
         RefreshNotice = "";
         RefreshSummary = "";
         preview = false;
+        timed = false;
         samples.Clear();
         collecting = true;
         Rebuild();
@@ -93,6 +95,7 @@ public sealed class SignalHistoryViewModel : ObservableObject
         RefreshSummary = "Aguardando a primeira varredura";
         samples.Clear();
         preview = true;
+        timed = false;
         previewSequence = 0;
         collecting = false;
         Rebuild();
@@ -133,11 +136,42 @@ public sealed class SignalHistoryViewModel : ObservableObject
         RefreshNotice = session.ActiveWifiScanning ? "Esta coleta usou varredura Wi-Fi; o RTT pode ter sido afetado." : "";
         RefreshSummary = session.ActiveWifiScanning ? "Coleta com varreduras Wi-Fi" : "Dados do arquivo";
         preview = false;
+        timed = false;
         samples.Clear();
         foreach (var sample in session.Samples) samples[sample.Sequence] = sample;
         collecting = false;
         Rebuild();
         RestartView();
+    }
+
+    private void BeginTimed()
+    {
+        Begin();
+        timed = true;
+        Rebuild();
+    }
+
+    private void AcceptTimed(SpeedWifiObservation observation)
+    {
+        var snapshot = observation.Snapshot;
+        Accept(new(samples.Count, observation.Offset, snapshot.StartedAt.Utc, snapshot.StartedAt, null,
+            SlotDisposition.Dispatched, snapshot, null, []));
+    }
+
+    public void Load(SpeedTestResult result)
+    {
+        BeginTimed();
+        foreach (var observation in result.Wifi)
+        {
+            var safe = observation.Snapshot.InterfaceId == result.InterfaceId ? observation : observation with
+            {
+                Snapshot = WifiSnapshot.Unavailable(result.InterfaceId, observation.Snapshot.StartedAt, observation.Snapshot.CompletedAt,
+                    new(IssueKind.ConnectionChangedDuringRead, "Wi-Fi", "Observação de outra interface; RSSI não utilizado."))
+            };
+            AcceptTimed(safe);
+        }
+        End();
+        DescribeRefresh("Varreduras pausadas durante o teste de velocidade.", "Arquivo de teste de velocidade");
     }
 
     private void RestartView()
@@ -185,11 +219,12 @@ public sealed class SignalHistoryViewModel : ObservableObject
         return values.Length == 0 ? "—" : $"{(minimum ? values.Min() : values.Max())} dBm";
     }
 
-    private static int? Rssi(ProbeSample? sample) => sample is { Disposition: SlotDisposition.Dispatched,
-        Wifi: { State: WifiConnectionState.Connected, RssiSource: "WlanQueryInterface:rssi" or
-            "WlanQueryInterface:realtime_connection_quality.linksInfo[0].lRssi" } wifi } ? wifi.RssiDbm : null;
+    private static int? Rssi(ProbeSample? sample) => sample is { Disposition: SlotDisposition.Dispatched } ? MeasuredRssi(sample.Wifi) : null;
 
-    private static bool SameContext(WifiSnapshot? a, WifiSnapshot? b) => a is not null && b is not null &&
+    internal static int? MeasuredRssi(WifiSnapshot? wifi) => wifi is { State: WifiConnectionState.Connected, RssiSource: "WlanQueryInterface:rssi" or
+            "WlanQueryInterface:realtime_connection_quality.linksInfo[0].lRssi" } ? wifi.RssiDbm : null;
+
+    internal static bool SameContext(WifiSnapshot? a, WifiSnapshot? b) => a is not null && b is not null &&
         a.InterfaceId != Guid.Empty && a.InterfaceId == b.InterfaceId &&
         !string.IsNullOrEmpty(a.SsidHex) && !string.IsNullOrEmpty(a.Bssid) &&
         string.Equals(a.SsidHex, b.SsidHex, StringComparison.OrdinalIgnoreCase) &&

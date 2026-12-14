@@ -5,7 +5,7 @@ using SinalMap.Domain;
 namespace SinalMap.Presentation;
 
 /// <summary>Coordena anotações manuais da planta sem alterar a aquisição ou o JSON de coleta.</summary>
-public sealed class FloorPlanViewModel : ObservableObject
+public sealed partial class FloorPlanViewModel : ObservableObject
 {
     private readonly IFloorPlanProjectStore store;
     private readonly IFloorPlanDialogs dialogs;
@@ -18,6 +18,7 @@ public sealed class FloorPlanViewModel : ObservableObject
     private bool busy;
     private bool dirty;
     private bool movingPoint;
+    private bool addingContinuous;
     private FloorPlanPlacementMode placementMode;
     private FloorPlanProject? feedbackProject;
     private IReadOnlyList<PlanPointFeedback> pointFeedback = [];
@@ -35,6 +36,7 @@ public sealed class FloorPlanViewModel : ObservableObject
         IFloorPlanDialogs dialogs, IFloorPlanImageLoader images)
     {
         Probe = probe;
+        Walk = new(probe);
         this.store = store;
         this.dialogs = dialogs;
         this.images = images;
@@ -43,9 +45,17 @@ public sealed class FloorPlanViewModel : ObservableObject
         SaveCommand = new(() => SaveAsync(), ShowError, () => CanEdit && HasProject);
         SaveAsCommand = new(() => SaveAsync(choosePath: true), ShowError, () => CanEdit && HasProject);
         MarkRouterCommand = new(() => { SetMode(FloorPlanPlacementMode.Router); return Task.CompletedTask; }, ShowError, () => CanEdit && HasProject);
-        AddPointCommand = new(() => { PointSearch = ""; PointFilterIndex = 0; movingPoint = false; SetMode(FloorPlanPlacementMode.Point); return Task.CompletedTask; }, ShowError, () => CanEdit && HasProject && Points.Count < FloorPlanValidation.MaximumPoints);
-        MovePointCommand = new(() => { movingPoint = true; SetMode(FloorPlanPlacementMode.Point); return Task.CompletedTask; }, ShowError, () => CanMovePoint);
+        AddPointCommand = new(() => BeginAddingPoints(false), ShowError, () => CanAddPoint);
+        AddRouteCommand = new(() => BeginAddingPoints(true), ShowError, () => CanAddPoint);
+        MoveEarlierCommand = new(() => ReorderPoint(-1), ShowError, () => CanReorderPoint(-1));
+        MoveLaterCommand = new(() => ReorderPoint(1), ShowError, () => CanReorderPoint(1));
+        MovePointCommand = new(() => { addingContinuous = false; movingPoint = true; SetMode(FloorPlanPlacementMode.Point); return Task.CompletedTask; }, ShowError, () => CanMovePoint);
         CancelPlacementCommand = new(() => { CancelPlacement(); return Task.CompletedTask; }, ShowError, () => CanEdit && IsPlacing);
+        ReviewCommand = new(ReviewWeakestAsync, ShowError, () => CanEdit && HasBelowGoal);
+        SetSurveyReferenceCommand = new(SetSurveyReferenceAsync, ShowError, () => CanEdit && SurveyCount > 0);
+        SurveyCommand = new(SurveyAsync, ShowError, () => CanSurvey);
+        StopSurveyCommand = new(() => { surveyStop?.Cancel(); return Task.CompletedTask; }, ShowError, () => IsSurveying);
+        NextSurveyCommand = new(() => { SelectSurveyPoint(); return Task.CompletedTask; }, ShowError, () => CanEdit && PendingVisitCount > 0);
         MeasureCommand = new(MeasureAsync, ShowError, () => CanMeasure);
         RetrySessionSaveCommand = new(RetrySessionSaveAsync, ShowError, () => !busy && Probe.RetrySaveCommand.CanExecute(null));
         NextUnmeasuredCommand = new(() => { SelectNextUnmeasured(); return Task.CompletedTask; }, ShowError,
@@ -58,12 +68,16 @@ public sealed class FloorPlanViewModel : ObservableObject
     }
 
     public ProbeViewModel Probe { get; }
+    public WifiWalkViewModel Walk { get; }
     public AsyncCommand ImportCommand { get; }
     public AsyncCommand OpenCommand { get; }
     public AsyncCommand SaveCommand { get; }
     public AsyncCommand SaveAsCommand { get; }
     public AsyncCommand MarkRouterCommand { get; }
     public AsyncCommand AddPointCommand { get; }
+    public AsyncCommand AddRouteCommand { get; }
+    public AsyncCommand MoveEarlierCommand { get; }
+    public AsyncCommand MoveLaterCommand { get; }
     public AsyncCommand MovePointCommand { get; }
     public AsyncCommand CancelPlacementCommand { get; }
     public AsyncCommand MeasureCommand { get; }
@@ -75,6 +89,7 @@ public sealed class FloorPlanViewModel : ObservableObject
     public bool RequiresCloseReview => dirty || busy || placement is not null;
     public bool CanEdit => !busy && Probe.CanReplaceSession;
     public bool CanEditProject => CanEdit && HasProject;
+    private bool CanAddPoint => CanEditProject && Points.Count < FloorPlanValidation.MaximumPoints;
     public bool CanMovePoint => CanEdit && SelectedPoint is not null && SelectedMeasurements.Count == 0;
     public bool CanMeasure => CanEdit && project?.Router is not null && project.Measurements.Count < FloorPlanValidation.MaximumMeasurements &&
         SelectedPoint is not null && Probe.StartCommand.CanExecute(null);
@@ -84,7 +99,8 @@ public sealed class FloorPlanViewModel : ObservableObject
     public string Error { get => error; private set { Set(ref error, value); Notify(nameof(HasError)); } }
     public string Status { get => status; private set => Set(ref status, value); }
     public string ProjectFileLabel => projectPath is null ? "Projeto ainda não salvo" : Path.GetFileName(projectPath);
-    public string SaveState => IsDirty ? "Alterações não salvas" : HasProject ? "Projeto salvo" : "Somente no seu computador";
+    public string SaveState => (IsDirty ? "Alterações não salvas" : HasProject ? "Projeto salvo" : "Somente no seu computador") +
+        (surveys.Count > 0 ? " · medições apenas nesta sessão" : "");
     public string ImageDescription => project is { } p ? $"{p.ImageFileName} · {p.ImagePixelWidth} × {p.ImagePixelHeight}" : "PNG ou JPEG · até 20 MB";
     public byte[]? ImageBytes => project?.ImageBytes;
     public PlanPosition? Router => project?.Router;
@@ -96,7 +112,7 @@ public sealed class FloorPlanViewModel : ObservableObject
             if (!ReferenceEquals(feedbackProject, project))
             {
                 feedbackProject = project;
-                pointFeedback = FloorPlanSignalFeedback.Create(project);
+                pointFeedback = FloorPlanSignalFeedback.Create(project).Select(WithLocalSurvey).ToArray();
             }
             return pointFeedback;
         }
@@ -105,6 +121,7 @@ public sealed class FloorPlanViewModel : ObservableObject
     public PlanPointFeedback? SelectedPointFeedback => PointFeedback.FirstOrDefault(p => p.PointId == SelectedPointId);
     public string SelectedPointTitle => SelectedPointFeedback is { } point ? $"{point.Number:00} · {point.Name}" : "Escolha um ponto";
     public string SelectedPointResult => SelectedPointFeedback is not { } point ? "Nenhum ponto selecionado" :
+        surveys.ContainsKey(point.PointId) ? point.Detail.Split('\n')[0] :
         !point.HasMeasurement || point.Band == SignalVisualBand.Unavailable ? point.ValueLabel :
         $"{(point.IsPartial ? "Média parcial" : "Média salva")} · {point.ValueLabel}";
     public string PointSearch
@@ -115,7 +132,7 @@ public sealed class FloorPlanViewModel : ObservableObject
     public int PointFilterIndex
     {
         get => pointFilterIndex;
-        set { if (value is >= 0 and <= 3 && Set(ref pointFilterIndex, value)) RefreshPointList(); }
+        set { if (value is >= 0 and <= 5 && Set(ref pointFilterIndex, value)) RefreshPointList(); }
     }
     public bool SortPointsByName
     {
@@ -136,8 +153,11 @@ public sealed class FloorPlanViewModel : ObservableObject
                         1 => !p.HasMeasurement,
                         2 => p.HasMeasurement,
                         3 => p.HasMeasurement && (p.Band == SignalVisualBand.Unavailable || p.IsPartial),
+                        4 => NeedsVisit(p),
+                        5 => !NeedsVisit(p) && surveys[p.PointId].Mean < SurveyGoal,
                         _ => true
                     });
+                if (PointFilterIndex == 5 && !SortPointsByName) query = query.OrderBy(p => surveys[p.PointId].Mean);
                 visiblePointFeedback = (SortPointsByName ? query.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase) : query).ToArray();
             }
             return visiblePointFeedback;
@@ -147,10 +167,13 @@ public sealed class FloorPlanViewModel : ObservableObject
     public bool HasNoVisiblePoints => VisiblePointFeedback.Count == 0;
     public string EmptyPointListHint => Points.Count == 0 ? "Crie o primeiro ponto na planta." : "Nenhum ponto corresponde à busca e ao filtro.";
     public bool ShowPointResults { get => showPointResults; set => Set(ref showPointResults, value); }
-    public Guid? CollectionPointId => Probe.Signal.IsCollecting && Probe.Operation is ProbeOperation.Collecting or ProbeOperation.Cancelling ? placement?.PointId : null;
-    public int? LiveRssiDbm => CollectionPointId is not null ? Probe.Signal.CurrentRssiDbm : null;
+    public Guid? CollectionPointId => IsSurveying ? SelectedPointId : Probe.Signal.IsCollecting && Probe.Operation is ProbeOperation.Collecting or ProbeOperation.Cancelling ? placement?.PointId : null;
+    public int? LiveRssiDbm => IsSurveying ? surveyLive : CollectionPointId is not null ? Probe.Signal.CurrentRssiDbm : null;
     public string LegendCaption => CollectionPointId is not null ?
-        "Ponto ativo: leitura ao vivo · demais pontos: média da última coleta salva" :
+        "Ponto ativo mostra o RSSI instantâneo." : MapModeIndex == GoalMap ?
+        $"Meta de {SurveyGoal} dBm · RSSI médio da sessão" : MapModeIndex == DifferenceMap ?
+        "Diferença em dB entre a média atual e a referência do ponto" : surveys.Count > 0 ?
+        "RSSI médio em dBm · meta aplicada só às medições locais desta sessão" :
         "RSSI médio da última coleta salva · faixas em dBm";
     public string VisualSummary
     {
@@ -171,6 +194,7 @@ public sealed class FloorPlanViewModel : ObservableObject
     public string PlacementHint => PlacementMode switch
     {
         FloorPlanPlacementMode.Router => "Clique na imagem onde fica o roteador. Enter confirma a posição pelo teclado.",
+        FloorPlanPlacementMode.Point when addingContinuous => "Marque os locais na ordem da visita. Esc termina a marcação.",
         FloorPlanPlacementMode.Point => movingPoint ? "Clique para ajustar este ponto sem coletas." : "Clique na imagem onde o notebook fará a medição.",
         _ => "Selecione um ponto na planta ou na lista. As marcações são manuais."
     };
@@ -178,7 +202,8 @@ public sealed class FloorPlanViewModel : ObservableObject
         SelectedPoint is null ? "Marque e selecione um ponto de medição." : Probe.HasPendingSave ? "Salve ou descarte a coleta pendente antes de continuar." :
         project!.Measurements.Count >= FloorPlanValidation.MaximumMeasurements ? "Este projeto atingiu o limite de coletas. Inicie outro projeto para continuar." :
         Probe.HasTargetError ? "Confira o gateway do Wi-Fi na janela principal." : !Probe.StartCommand.CanExecute(null) && !Probe.IsBusy ?
-        "Confira a interface Wi-Fi e seu gateway na janela principal." : $"Vá com o notebook até {SelectedPoint.Name} e permaneça ali durante os 60 segundos.";
+        "Confira a interface Wi-Fi na janela principal." :
+        $"Vá com o notebook até {SelectedPoint.Name} e permaneça ali durante os 60 segundos.";
     public string ProjectName
     {
         get => project?.Name ?? "";
@@ -216,13 +241,52 @@ public sealed class FloorPlanViewModel : ObservableObject
     }
     public IReadOnlyList<PlacedMeasurement> SelectedMeasurements => selectedPoint is null ? [] :
         project!.Measurements.Where(m => m.PointId == selectedPoint.Id).Reverse().OrderByDescending(m => m.CompletedAt).ToArray();
-    public string SelectedMeasurementSummary => SelectedMeasurements.Count == 0 ? "Nenhuma coleta vinculada a este ponto." :
+    public string SelectedMeasurementSummary => SelectedPointFeedback is { } survey && surveys.ContainsKey(survey.PointId) ? "Levantamento apenas nesta sessão." :
+        SelectedMeasurements.Count == 0 ? "Nenhuma coleta vinculada a este ponto." :
         $"{SelectedMeasurements.Count} coleta(s) vinculada(s). Posições anteriores ficam preservadas.";
-    public string LatestRssi => SelectedMeasurements.FirstOrDefault() is { RssiCount: > 0, RssiMeanDbm: { } mean } ?
+    public string LatestRssi => SelectedPointFeedback is { } survey && surveys.ContainsKey(survey.PointId) ? survey.ValueLabel :
+        SelectedMeasurements.FirstOrDefault() is { RssiCount: > 0, RssiMeanDbm: { } mean } ?
         $"{mean:0.0} dBm" : "—";
-    public string LatestRssiHint => SelectedMeasurements.FirstOrDefault() is { } m ?
+    public string LatestRssiHint => SelectedPointFeedback is { } survey && surveys.ContainsKey(survey.PointId) ? survey.Detail :
+        SelectedMeasurements.FirstOrDefault() is { } m ?
         $"Média de {m.RssiCount} leituras · {(m.Cancelled ? "coleta parcial" : "coleta concluída")}" +
         (m.RouterPosition != Router || m.PointPosition != SelectedPoint?.Position ? "\nAs marcações atuais diferem das usadas nesta coleta." : "") : "Média da última coleta neste ponto";
+
+    private Task BeginAddingPoints(bool continuous)
+    {
+        PointSearch = "";
+        PointFilterIndex = 0;
+        SortPointsByName = false;
+        movingPoint = false;
+        addingContinuous = continuous;
+        SetMode(FloorPlanPlacementMode.Point);
+        return Task.CompletedTask;
+    }
+
+    private int SelectedPointIndex => Points.ToList().FindIndex(p => p.Id == SelectedPointId);
+
+    private bool CanReorderPoint(int offset)
+    {
+        if (!CanEditProject || IsPlacing || SelectedPoint is null) return false;
+        var index = SelectedPointIndex;
+        return index >= 0 && index + offset >= 0 && index + offset < Points.Count;
+    }
+
+    private Task ReorderPoint(int offset)
+    {
+        if (!CanReorderPoint(offset) || project is null) return Task.CompletedTask;
+        var points = Points.ToArray();
+        var index = SelectedPointIndex;
+        (points[index], points[index + offset]) = (points[index + offset], points[index]);
+        project = project with { Points = points };
+        PointSearch = "";
+        PointFilterIndex = 0;
+        SortPointsByName = false;
+        MarkDirty();
+        Status = $"{SelectedPoint?.Name} passou para a posição {index + offset + 1} do roteiro.";
+        Refresh();
+        return Task.CompletedTask;
+    }
 
     public void Place(PlanPosition position)
     {
@@ -240,15 +304,38 @@ public sealed class FloorPlanViewModel : ObservableObject
             else
             {
                 if (Points.Count >= FloorPlanValidation.MaximumPoints) return;
-                selectedPoint = new(Guid.NewGuid(), $"Ponto {Points.Count + 1}", position);
+                var nextNumber = Points.Count + 1;
+                while (Points.Any(p => string.Equals(p.Name, $"Ponto {nextNumber}", StringComparison.CurrentCultureIgnoreCase)))
+                    nextNumber++;
+                selectedPoint = new(Guid.NewGuid(), $"Ponto {nextNumber}", position);
                 project = project with { Points = [.. Points, selectedPoint] };
             }
         }
         else return;
         movingPoint = false;
-        SetMode(FloorPlanPlacementMode.Select);
+        var keepAdding = addingContinuous && Points.Count < FloorPlanValidation.MaximumPoints;
+        if (!keepAdding) SetMode(FloorPlanPlacementMode.Select);
         MarkDirty(); Refresh();
-        Status = Router is null ? "Marque o roteador para continuar." : SelectedPoint is null ? "Agora marque um ponto de medição." : "Posições prontas. Confira o nome do ponto antes de medir.";
+        Status = keepAdding ? $"{SelectedPoint?.Name} marcado. Clique no próximo local ou pressione Esc." : Router is null ? "Marque o roteador para continuar." : SelectedPoint is null ? "Agora marque um ponto de medição." : "Posições prontas. Confira o nome do ponto antes de medir.";
+    }
+
+    public bool RemoveSelectedPoint(Guid id)
+    {
+        if (!CanMovePoint || SelectedPointId != id || project is null) return false;
+
+        var index = SelectedPointIndex;
+        if (index < 0) return false;
+        var remaining = Points.Where(p => p.Id != id).ToArray();
+        project = project with { Points = remaining };
+        surveys.Remove(id);
+        reference.Remove(id);
+        selectedPoint = null;
+        CancelPlacement();
+        if (remaining.Length > 0) SelectPoint(remaining[Math.Min(index, remaining.Length - 1)].Id);
+        MarkDirty();
+        Status = "Ponto removido. Salve o projeto para aplicar a alteração.";
+        Refresh();
+        return true;
     }
 
     public void SelectPoint(Guid id)
@@ -270,6 +357,7 @@ public sealed class FloorPlanViewModel : ObservableObject
         filteredSource = null;
         Notify(nameof(VisiblePointFeedback)); Notify(nameof(PointListSummary));
         Notify(nameof(HasNoVisiblePoints)); Notify(nameof(EmptyPointListHint));
+        Notify(nameof(MapPoints));
         Notify(nameof(SelectedPointId));
     }
     public void CancelPlacement() { if (CanEdit) SetMode(FloorPlanPlacementMode.Select); }
@@ -349,7 +437,7 @@ public sealed class FloorPlanViewModel : ObservableObject
     {
         if (busy || Probe.IsBusy || Probe.HasPendingSave)
         {
-            Status = "Finalize a operação ou use Parar e salvar parcial. Resolva o salvamento pendente antes de fechar a planta.";
+            Status = IsSurveying ? "Conclua ou cancele a medição antes de fechar." : "Finalize a operação ou use Parar e salvar parcial. Resolva o salvamento pendente antes de fechar a planta.";
             return false;
         }
         if (!dirty) return true;
@@ -413,15 +501,22 @@ public sealed class FloorPlanViewModel : ObservableObject
         }
     }
 
+    private PlanPointFeedback WithLocalSurvey(PlanPointFeedback point)
+    {
+        if (surveys.TryGetValue(point.PointId, out var survey)) return SurveyFeedback(point, survey);
+        return point.HasMeasurement ? point with { Origin = "Histórico" } : point;
+    }
+
     private void OnProbeChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(Probe.ConnectedNetworkName)) return;
         if (!ReferenceEquals(observedSignal, Probe.Signal))
         {
             observedSignal.PropertyChanged -= OnSignalChanged;
             observedSignal = Probe.Signal;
             observedSignal.PropertyChanged += OnSignalChanged;
         }
-        if (!Probe.HasPendingSave && Probe.Result is null && !Probe.IsBusy) placement = null;
+        if (!Probe.HasPendingSave && !Probe.HasResult && !Probe.IsBusy) placement = null;
         Refresh();
     }
 
@@ -429,12 +524,14 @@ public sealed class FloorPlanViewModel : ObservableObject
     {
         if (e.PropertyName is nameof(SignalHistoryViewModel.CurrentRssiDbm) or nameof(SignalHistoryViewModel.IsCollecting))
         {
-            Notify(nameof(CollectionPointId)); Notify(nameof(LiveRssiDbm)); Notify(nameof(LegendCaption));
+            Notify(nameof(CollectionPointId)); Notify(nameof(LiveRssiDbm)); Notify(nameof(LegendCaption)); Notify(nameof(MapPoints));
         }
     }
 
     private void ReplaceProject(FloorPlanProject? value, bool changed)
     {
+        Walk.Reset();
+        reference.Clear(); surveys.Clear(); feedbackProject = null; pointFeedback = [];
         project = value; selectedPoint = value?.Points.FirstOrDefault(); dirty = changed;
         PointSearch = ""; PointFilterIndex = 0;
         placement = null; movingPoint = false;
@@ -446,7 +543,10 @@ public sealed class FloorPlanViewModel : ObservableObject
     private void SetMode(FloorPlanPlacementMode value)
     {
         placementMode = value;
-        Notify(nameof(PlacementMode)); Notify(nameof(PlacementHint));
+        if (value != FloorPlanPlacementMode.Point) addingContinuous = false;
+        Notify(nameof(PlacementMode)); Notify(nameof(PlacementHint)); Notify(nameof(SurveyHint));
+        SurveyCommand.NotifyCanExecuteChanged();
+        MoveEarlierCommand.NotifyCanExecuteChanged(); MoveLaterCommand.NotifyCanExecuteChanged();
         Notify(nameof(IsPlacing)); CancelPlacementCommand?.NotifyCanExecuteChanged();
     }
 
@@ -473,14 +573,15 @@ public sealed class FloorPlanViewModel : ObservableObject
 
     private void Refresh()
     {
+        RefreshSurvey();
         foreach (var property in new[] { nameof(HasProject), nameof(IsDirty), nameof(RequiresCloseReview), nameof(CanEdit), nameof(CanEditProject), nameof(CanMovePoint), nameof(CanMeasure),
             nameof(SaveState), nameof(ProjectFileLabel), nameof(ImageDescription), nameof(Router), nameof(RouterStatus), nameof(Points), nameof(PointFeedback),
             nameof(SelectedPoint), nameof(SelectedPointId), nameof(SelectedPointName), nameof(HasSelectedPoint), nameof(SelectedMeasurements),
             nameof(SelectedMeasurementSummary), nameof(HasSelectedMeasurements), nameof(MeasurementHint), nameof(LatestRssi), nameof(LatestRssiHint),
             nameof(SelectedPointFeedback), nameof(SelectedPointTitle), nameof(SelectedPointResult), nameof(VisiblePointFeedback), nameof(PointListSummary),
-            nameof(HasNoVisiblePoints), nameof(EmptyPointListHint), nameof(VisualSummary), nameof(CollectionPointId), nameof(LiveRssiDbm), nameof(LegendCaption) }) Notify(property);
+            nameof(HasNoVisiblePoints), nameof(EmptyPointListHint), nameof(VisualSummary), nameof(MapPoints), nameof(CollectionPointId), nameof(LiveRssiDbm), nameof(LegendCaption) }) Notify(property);
         foreach (var command in new[] { ImportCommand, OpenCommand, SaveCommand, SaveAsCommand, MarkRouterCommand,
-            AddPointCommand, MovePointCommand, CancelPlacementCommand, MeasureCommand, RetrySessionSaveCommand, NextUnmeasuredCommand }) command?.NotifyCanExecuteChanged();
+            AddPointCommand, AddRouteCommand, MoveEarlierCommand, MoveLaterCommand, MovePointCommand, CancelPlacementCommand, MeasureCommand, RetrySessionSaveCommand, NextUnmeasuredCommand }) command?.NotifyCanExecuteChanged();
     }
 
     private sealed record PlanPlacement(Guid ProjectId, Guid PointId, string PointName, PlanPosition PointPosition, PlanPosition RouterPosition);

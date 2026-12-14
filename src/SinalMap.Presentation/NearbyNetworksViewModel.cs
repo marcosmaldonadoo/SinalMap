@@ -6,6 +6,7 @@ namespace SinalMap.Presentation;
 public sealed record NearbyNetworkRow(NearbyWifiNetwork Network, bool IsCurrent, bool IsRecent)
 {
     public string Name => string.IsNullOrEmpty(Network.Ssid) ? Network.SsidHex.Length == 0 ? "Rede oculta" : "SSID não textual" : Network.Ssid;
+    public string BandLabel => Network.Band switch { WifiBand.Ghz24 => "2,4 GHz", WifiBand.Ghz5 => "5 GHz", _ => "—" };
     public string ChannelLabel => Network.Channel?.ToString() ?? "—";
     public string RssiLabel => Network.RssiDbm is { } value ? $"{value} dBm" : "—";
     public string WidthLabel => Network.WidthMhz is { } width ? $"{width} MHz" : "Não informada";

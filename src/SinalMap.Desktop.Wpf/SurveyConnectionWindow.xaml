@@ -1,0 +1,23 @@
+<Window x:Class="SinalMap.Desktop.Wpf.SurveyConnectionWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="SinalMap — conexão do levantamento" Width="520" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Icon="Assets/sinalmap-icon.ico"
+        Background="{StaticResource Canvas}" Foreground="{StaticResource Ink}" FontFamily="{StaticResource InterfaceFont}"
+        FontSize="{StaticResource TextBody}" UseLayoutRounding="True">
+    <StackPanel Margin="20">
+        <TextBlock Text="Conexão do levantamento" FontSize="{StaticResource TextHeading}" FontWeight="SemiBold" />
+        <TextBlock Text="{Binding ConnectedNetworkName}" Foreground="{StaticResource Accent}" Margin="0,4,0,12" TextWrapping="Wrap" />
+        <Label Content="_Adaptador conectado" Target="{Binding ElementName=AdapterPicker}" Style="{StaticResource FormLabel}" />
+        <ComboBox x:Name="AdapterPicker" ItemsSource="{Binding ConnectedInterfaces}" IsEnabled="{Binding CanReplaceSession}"
+                  SelectedItem="{Binding SelectedInterface, Mode=TwoWay}" DisplayMemberPath="Description"
+                  AutomationProperties.Name="Adaptador Wi-Fi conectado" />
+        <TextBlock Text="Conecte-se pelo Windows e use Atualizar lista para consultar os adaptadores." Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,8,0,0" />
+        <TextBlock Text="{Binding Error}" Foreground="{StaticResource ErrorInk}" TextWrapping="Wrap" Margin="0,4,0,0"
+                   Visibility="{Binding HasError, Converter={StaticResource BoolVisibility}}" />
+        <DockPanel Margin="0,16,0,0" LastChildFill="False">
+            <Button DockPanel.Dock="Left" Content="Atualizar lista" Command="{Binding RefreshCommand}" />
+            <Button DockPanel.Dock="Right" Content="Fechar" IsCancel="True" />
+        </DockPanel>
+    </StackPanel>
+</Window>

@@ -1,0 +1,163 @@
+<Window x:Class="SinalMap.Desktop.Wpf.SurveyReviewWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:SinalMap.Desktop.Wpf.Controls"
+        Title="SinalMap — resumo do levantamento" Width="950" Height="640" MinWidth="780" MinHeight="590"
+        Icon="Assets/sinalmap-icon.ico" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{StaticResource Canvas}" Foreground="{StaticResource Ink}" FontFamily="{StaticResource InterfaceFont}"
+        FontSize="{StaticResource TextBody}" Typography.NumeralAlignment="Tabular" UseLayoutRounding="True">
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" MinHeight="116" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,16">
+            <Button DockPanel.Dock="Right" Command="{Binding SetSurveyReferenceCommand}" Content="{Binding SurveyReferenceButtonLabel}"
+                    Margin="16,0,0,0" VerticalAlignment="Top" ToolTip="Copiar as médias válidas atuais para a coluna Referência" />
+            <StackPanel>
+                <TextBlock Text="Resumo do levantamento" FontSize="{StaticResource TextHeading}" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding SurveySummary}" Foreground="{StaticResource Accent}" Margin="0,4,0,0" />
+                <TextBlock Text="{Binding SurveyReferenceHint}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                <TextBlock Text="{Binding SurveyReferenceSummary}" Style="{StaticResource Caption}" Margin="0,4,0,0"
+                           Visibility="{Binding HasSurveyReference, Converter={StaticResource BoolVisibility}}" />
+            </StackPanel>
+        </DockPanel>
+
+        <DataGrid x:Name="ReviewGrid" Grid.Row="1" ItemsSource="{Binding SurveyReviewRows}"
+                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionMode="Single" SelectionUnit="FullRow" AutomationProperties.Name="Medições por ponto"
+                  MouseDoubleClick="OnRowDoubleClick">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Ponto" Binding="{Binding PointLabel}" Width="240">
+                    <DataGridTextColumn.ElementStyle>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                            <Setter Property="ToolTip" Value="{Binding PointLabel}" />
+                        </Style>
+                    </DataGridTextColumn.ElementStyle>
+                </DataGridTextColumn>
+                <DataGridTextColumn Header="Referência" Binding="{Binding ReferenceLabel}" SortMemberPath="ReferenceDbm"
+                                    Width="106" ElementStyle="{StaticResource MetricCellText}" HeaderStyle="{StaticResource MetricColumnHeader}" />
+                <DataGridTextColumn Header="Média atual" Binding="{Binding CurrentLabel}" SortMemberPath="CurrentDbm"
+                                    Width="112" ElementStyle="{StaticResource MetricCellText}" HeaderStyle="{StaticResource MetricColumnHeader}" />
+                <DataGridTextColumn Header="Diferença" Binding="{Binding DifferenceLabel}" SortMemberPath="DifferenceDb"
+                                    Width="94" ElementStyle="{StaticResource MetricCellText}" HeaderStyle="{StaticResource MetricColumnHeader}" />
+                <DataGridTextColumn Header="Situação" Binding="{Binding Status}" Width="*" MinWidth="155" />
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <TabControl x:Name="ReadingTabs" Grid.Row="2" Margin="0,8,0,0">
+            <TabItem Header="Contexto do ponto">
+                <Border Background="{StaticResource Surface}" CornerRadius="{StaticResource ControlRadius}" Padding="12">
+                    <StackPanel>
+                        <TextBlock Text="Selecione um ponto para conferir o contexto das leituras.">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedItem, ElementName=ReviewGrid}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <Grid DataContext="{Binding SelectedItem, ElementName=ReviewGrid}">
+                            <Grid.Style>
+                                <Style TargetType="Grid">
+                                    <Style.Triggers>
+                                        <Trigger Property="DataContext" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed" /></Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Grid.Style>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="90" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                            <TextBlock Text="Referência" Style="{StaticResource Caption}" />
+                            <TextBlock Grid.Column="1" Text="{Binding ReferenceContext}" TextWrapping="Wrap" />
+                            <TextBlock Grid.Row="1" Text="Atual" Style="{StaticResource Caption}" Margin="0,4,0,0" />
+                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding CurrentContext}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                            <TextBlock Grid.Row="2" Text="Faixa atual" Style="{StaticResource Caption}" Margin="0,4,0,0" />
+                            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Range}" Margin="0,4,0,0" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </TabItem>
+            <TabItem Header="Leituras de RSSI" DataContext="{Binding SelectedItem, ElementName=ReviewGrid}">
+                <Grid>
+                    <TextBlock Text="Selecione um ponto com leituras de RSSI." Margin="12">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasReadings}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <UniformGrid Columns="2" Visibility="{Binding HasReadings, Converter={StaticResource BoolVisibility}, FallbackValue=Collapsed}">
+                        <StackPanel Margin="0,0,6,0">
+                            <TextBlock Text="Referência" Style="{StaticResource Caption}" Margin="0,0,0,4" />
+                            <controls:SignalChart Points="{Binding ReferenceReadings}" Height="126" MinimumTimeSeconds="20"
+                                                  TimeAxisLabel="Tempo decorrido (s)" AutomationProperties.Name="Leituras da referência"
+                                                  EmptyMessage="Aguardando referência" />
+                        </StackPanel>
+                        <StackPanel Margin="6,0,0,0">
+                            <TextBlock Text="Medição atual" Style="{StaticResource Caption}" Margin="0,0,0,4" />
+                            <controls:SignalChart Points="{Binding CurrentReadings}" Height="126" MinimumTimeSeconds="20"
+                                                  TimeAxisLabel="Tempo decorrido (s)" AutomationProperties.Name="Leituras atuais"
+                                                  EmptyMessage="Aguardando a nova medição" />
+                        </StackPanel>
+                    </UniformGrid>
+                </Grid>
+            </TabItem>
+            <TabItem Header="Canais no ponto" DataContext="{Binding SelectedItem, ElementName=ReviewGrid}">
+                <StackPanel>
+                    <TextBlock Text="{Binding RadioContext.Status, FallbackValue=Selecione um ponto na tabela.}"
+                               Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,4" />
+                    <DataGrid ItemsSource="{Binding RadioContext.Announcements}" Height="122" RowHeight="28"
+                              ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Anúncios Wi-Fi da medição atual">
+                        <DataGrid.CellStyle>
+                            <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
+                                <Setter Property="Padding" Value="12,4" />
+                            </Style>
+                        </DataGrid.CellStyle>
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="SSID" Binding="{Binding DisplayName}" Width="164">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                        <Setter Property="ToolTip" Value="{Binding Detail}" />
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="Banda" Binding="{Binding BandLabel}" Width="72" />
+                            <DataGridTextColumn Header="Canal" Binding="{Binding ChannelLabel}" SortMemberPath="Network.Channel" Width="65" />
+                            <DataGridTextColumn Header="RSSI" Binding="{Binding RssiLabel}" SortMemberPath="Network.RssiDbm" Width="76" />
+                            <DataGridTextColumn Header="Largura" Binding="{Binding WidthLabel}" Width="110" />
+                            <DataGridTextColumn Header="BSSID" Binding="{Binding Network.Bssid}" Width="146" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </StackPanel>
+            </TabItem>
+        </TabControl>
+
+        <DockPanel Grid.Row="3" Margin="0,16,0,0">
+            <Button DockPanel.Dock="Right" Content="Fechar" IsCancel="True" />
+            <Button DockPanel.Dock="Right" Content="Localizar ponto na planta" Click="OnLocatePoint"
+                    Margin="0,0,8,0">
+                <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding SelectedItem, ElementName=ReviewGrid}" Value="{x:Null}">
+                                <Setter Property="IsEnabled" Value="False" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
+            <TextBlock Text="Médias de RSSI · dados desta sessão" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+        </DockPanel>
+    </Grid>
+</Window>
